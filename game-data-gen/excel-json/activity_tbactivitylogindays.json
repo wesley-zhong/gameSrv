@@ -1,0 +1,86 @@
+[
+  {
+    "Id": 100101,
+    "activityId": 1001,
+    "signInDays": 1,
+    "dropId": 30007,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100102,
+    "activityId": 1001,
+    "signInDays": 2,
+    "dropId": 30008,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100103,
+    "activityId": 1001,
+    "signInDays": 3,
+    "dropId": 30009,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100104,
+    "activityId": 1001,
+    "signInDays": 4,
+    "dropId": 30010,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100105,
+    "activityId": 1001,
+    "signInDays": 5,
+    "dropId": 30010,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100201,
+    "activityId": 1002,
+    "signInDays": 1,
+    "dropId": 50000001,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100202,
+    "activityId": 1002,
+    "signInDays": 2,
+    "dropId": 50000003,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100203,
+    "activityId": 1002,
+    "signInDays": 3,
+    "dropId": 50000002,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100204,
+    "activityId": 1002,
+    "signInDays": 4,
+    "dropId": 50000003,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100205,
+    "activityId": 1002,
+    "signInDays": 5,
+    "dropId": 50000003,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100206,
+    "activityId": 1002,
+    "signInDays": 6,
+    "dropId": 50000003,
+    "highlightedReward": 0
+  },
+  {
+    "Id": 100207,
+    "activityId": 1002,
+    "signInDays": 7,
+    "dropId": 50000003,
+    "highlightedReward": 0
+  }
+]
