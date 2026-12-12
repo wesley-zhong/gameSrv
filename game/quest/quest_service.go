@@ -92,7 +92,9 @@ func finishQuest(gamePlayer scene.IGamePlayer, quest *modules.Quest) {
 		return
 	}
 	if questStepCnf.FinishParent {
-		event.Dispatcher.Dispatch(gameevent.NewEvent[gameevent.MainQuestFinishEvent](gamePlayer, gameevent.MainQuestFinishEventID))
+		newEvent := gameevent.NewEvent[gameevent.MainQuestFinishEvent](gamePlayer, gameevent.MainQuestFinishEventID)
+		newEvent.MainQuestId = quest.Id
+		event.Dispatcher.Dispatch(newEvent)
 	}
 	exeQuestFinishedEvent(gamePlayer, questStepCnf)
 	nextQuestStep := findNextQuestStep(quest)

@@ -45,6 +45,10 @@ type Tables struct {
     TbQuestGlobalVar *QuestTbQuestGlobalVar
     TbWorldLevelExceed *WorldLevelTbWorldLevelExceed
     TbWorldLevelTypeDesc *WorldLevelTbWorldLevelTypeDesc
+    TbActivityConfig *ActivityTbActivityConfig
+    TbActivityResLevelReward *ActivityTbActivityResLevelReward
+    TbActivityLoginDays *ActivityTbActivityLoginDays
+    TbActivityCollect *ActivityTbActivityCollect
 }
 
 func NewTables(loader JsonLoader) (*Tables, error) {
@@ -248,6 +252,30 @@ func NewTables(loader JsonLoader) (*Tables, error) {
         return nil, err
     }
     if tables.TbWorldLevelTypeDesc, err = NewWorldLevelTbWorldLevelTypeDesc(buf) ; err != nil {
+        return nil, err
+    }
+    if buf, err = loader("activity_tbactivityconfig") ; err != nil {
+        return nil, err
+    }
+    if tables.TbActivityConfig, err = NewActivityTbActivityConfig(buf) ; err != nil {
+        return nil, err
+    }
+    if buf, err = loader("activity_tbactivityreslevelreward") ; err != nil {
+        return nil, err
+    }
+    if tables.TbActivityResLevelReward, err = NewActivityTbActivityResLevelReward(buf) ; err != nil {
+        return nil, err
+    }
+    if buf, err = loader("activity_tbactivitylogindays") ; err != nil {
+        return nil, err
+    }
+    if tables.TbActivityLoginDays, err = NewActivityTbActivityLoginDays(buf) ; err != nil {
+        return nil, err
+    }
+    if buf, err = loader("activity_tbactivitycollect") ; err != nil {
+        return nil, err
+    }
+    if tables.TbActivityCollect, err = NewActivityTbActivityCollect(buf) ; err != nil {
         return nil, err
     }
     return tables, nil

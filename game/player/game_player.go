@@ -33,6 +33,7 @@ func NewGamePlayer(pid int64, sid int64) *GamePlayer {
 	registerPlayerModules(&modules.QuestModule{}, player, dal.QuestDAO)
 	registerPlayerModules(&modules.WorldModule{}, player, dal.WorldDAO)
 	registerPlayerModules(&modules.UnlockModule{}, player, dal.UnlockDAO)
+	registerPlayerModules(&modules.PlayerActivityModule{}, player, dal.ActivityDAO)
 	return player
 }
 

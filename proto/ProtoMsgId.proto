@@ -1,0 +1,551 @@
+syntax = "proto3";
+
+option java_package = "com.game.protoGen";
+option go_package = "/protoGen";
+
+// REQ<->RES 客户端到服务器请求应答
+// NTF 服务端到客户端的通知
+// PUSH 客户端到服务器的通知
+enum MsgId  {
+  INVALID = 0;
+  SERVER_COMMON_ERR_NTF = 1;//res=ServerCommonErrNtf,desc="服务器向客户端发送的通用异常信息通知"
+  SERVER_TIPS_ERR_NTF = 2;//res=ServerTipsErrNtf,desc="开发调试用的提示性错误信息"
+  HEART_BEAT_PUSH = 3; // req=HeartBeatPush,desc="客户端心跳 请求"
+  HEART_BEAT_NTF = 4;// res=HeartBeatNtf, ,desc="客户端心跳 返回"
+  DEBUG_CMD_REQ = 5; // req=DebugCmdReq
+  DEBUG_CMD_RES = 6; // res=DebugCmdRes、
+  HEART_BEAT_REQUEST = 7;
+  HEART_BEAT_RESPONSE = 8;
+
+  LOGIN_REQUEST = 10;
+  LOGIN_RESPONSE = 11;
+  LOGOUT_REQUEST = 12;
+  LOGOUT_RESPONSE = 13;
+  KICK_OUT_REQUEST = 14;
+  KICK_OUT_RESPONSE = 15;
+  
+  GAME_LOGIN_PUSH = 16;// req=GameLoginPush,desc="进入游戏服务器，获取玩家游戏数据"
+  GAME_LOGIN_NTF = 17; // res=GameLoginNtf,desc="获取玩家游戏数据"
+
+  GAME_EDITOR_LOGIN_PUSH = 18;// req=GameEditorLoginPush,desc="进入游戏服务器指定scene id，获取玩家游戏数据"
+
+  KICK_OUT_NTF = 19; // res=KickOutNtf,desc="踢出玩家通知"
+
+  GAME_ENCRYPT_KEY_NTF = 20;//res =GameEncryptKeyNtf, desc="协议加密"
+
+  DIRECT_TO_GAME = 23;
+  DIRECT_TO_WORLD = 24;
+
+  DIRECT_FROM_WORLD_CLIENT = 25;
+  DIRECT_FROM_GAME_CLIENT = 26;
+
+  //role 80 -99 role补充 600-699
+  ROLE_DETAIL_INFO_NTF = 80;//res=RoleDetailInfoNtf,desc="登录时通知玩家详细信息"
+  ROLE_SUMMARY_UPDATE_NTF = 81;//res=RoleSummaryUpdateNtf,desc="玩家角色信息变更通知"
+  ROLE_CHANGE_NICKNAME_PUSH = 82;//req=RoleChangeNicknamePush,desc="玩家更改昵称请求"
+  ROLE_CHANGE_NICKNAME_NTF = 83;//res=RoleChangeNicknameNtf,desc="玩家更改昵称返回"
+  ROLE_CHANGE_ICON_REQ = 84;//req=RoleChangeIconReq,desc="玩家更改头像请求"
+  ROLE_CHANGE_ICON_RES = 85;//res=RoleChangeIconRes,desc="玩家更改头像返回"
+  ROLE_UNLOCK_ICON_NTF = 86;//res=RoleUnlockIconNtf,desc="玩家解锁头像通知"
+  ROLE_ICON_LIST_NTF = 87;//res=RoleIconListNtf,desc="玩家已解锁的头像列表通知"
+  ROLE_UNLOCK_LIST_NTF = 88;//res=RoleUnlockListNtf,desc="玩家已解锁的功能列表通知"
+  ROLE_UNLOCK_INFO_NTF = 89;//res=RoleUnlockInfoNtf,desc="玩家解锁新的功能信息通知"
+  //  ROLE_REST_POINT_LIST_NTF = 90;//res=RoleRestPointListNtf,desc="玩家已激活的休息点列表"
+  ROLE_RECORD_DATA_UPDATE_NTF = 91;//res=RoleRecordDataUpdateNtf,desc="玩家记录数据增量更新通知"
+  ROLE_RECORD_ADD_PUSH = 92; //req=RoleRecordAddPush,desc="玩家添加记录 type=1 新手引导"
+  ROLE_RECORD_LIST_NTF = 93; //res=RoleRecordListNtf,desc="玩家记录通知" type=1 新手引导"
+  ROLE_RECORD_OVERRIDE_PUSH = 94; //req=RoleRecordOverridePush,desc="玩家记录覆盖"
+  ROLE_RECORD_DATA_PUSH = 95;//req=RoleRecordDataPush,desc="玩家请求数据"
+  ROLE_RECORD_DATA_NTF = 96;//res=RoleRecordDataNtf,desc="玩家请求数据通知"
+  ROLE_PAUSE_OR_RECOVER_PUSH = 97;//req=RolePauseOrRecoverPush,desc="玩家请求暂停或恢复游戏"
+  ROLE_PAUSE_OR_RECOVER_NTF = 98;//res=RolePauseOrRecoverNtf,desc="玩家请求暂停或恢复游戏结果通知"
+  ROLE_SKIP_GUIDE_NTF = 99;//res=RoleSkipGuideNtf,desc="通知客户端跳过引导"
+
+  // item 100-199
+  PLAYER_STORE_NTF = 100; // res=PlayerStoreNtf
+  STORE_ITEM_CHANGE_NTF = 101;  // res=StoreItemChangeNtf
+  STORE_ITEM_DEL_NTF = 102;  // res=StoreItemDelNtf
+  USE_ITEM_REQ = 103;  // req=UseItemReq
+  USE_ITEM_RES = 104;  // res=UseItemRes
+  COIN_NTF = 105;  // res=CoinNtf
+  WEAPON_ADD_EXP_REQ = 106; // req=WeaponAddExpReq,desc="武器强化请求"
+  WEAPON_ADD_EXP_RES = 107; // res=WeaponAddExpRes,desc="武器强化返回"
+  WEAPON_EXCEED_REQ = 108; // req=WeaponExceedReq,desc="武器突破请求"
+  WEAPON_EXCEED_RES = 109; // res=WeaponExceedRes,desc="武器突破返回"
+  WEAPON_REFINE_REQ = 110; // req=WeaponRefineReq,desc="武器精炼请求"
+  WEAPON_REFINE_RES = 111; // res=WeaponRefineRes,desc="武器精炼返回"
+  WEAPON_WEAR_REQ = 112; // req=WeaponWearReq,desc="穿武器请求"
+  WEAPON_WEAR_RES = 113; // res=WeaponWearRes,desc="穿武器返回"
+  WEAPON_UNWEAR_REQ = 114; // req=WeaponUnwearReq,desc="脱武器请求"
+  WEAPON_UNWEAR_RES = 115; // res=WeaponUnwearRes,desc="脱武器返回"
+  ITEM_LOCK_AND_UNLOCK_REQ = 116; // req=ItemLockAndUnlockReq,desc="道具加锁解锁请求"
+  ITEM_LOCK_AND_UNLOCK_RES = 117; // res=ItemLockAndUnlockRes,desc="道具加锁解锁返回"
+  EQUIP_ADD_EXP_REQ = 118; // req=EquipAddExpReq,desc="装备强化请求"
+  EQUIP_ADD_EXP_RES = 119; // res=EquipAddExpRes,desc="装备强化返回"
+  EQUIP_WEAR_REQ = 120; // req=EquipWearReq,desc="穿装备请求"
+  EQUIP_WEAR_RES = 121; // res=EquipWearRes,desc="穿装备返回"
+  EQUIP_UNWEAR_REQ = 122; // req=EquipUnwearReq,desc="脱装备请求"
+  EQUIP_UNWEAR_RES = 123; // res=EquipUnwearRes,desc="脱装备返回"
+  EQUIP_INLAY_MARK_REQ = 124; // req=EquipInlayMarkReq,desc="装备镶嵌应纹请求"
+  EQUIP_INLAY_MARK_RES = 125; // res=EquipInlayMarkRes,desc="装备镶嵌应纹返回"
+  EQUIP_OUTLAY_MARK_REQ = 126; // req=EquipOutlayMarkReq,desc="装备取下应纹请求"
+  EQUIP_OUTLAY_MARK_RES = 127; // res=EquipOutlayMarkRes,desc="装备取下应纹返回"
+  ITEM_RECYCLE_REQ = 128; // req=ItemRecycleReq,desc="物品回收请求"
+  ITEM_RECYCLE_RES = 129; // res=ItemRecycleRes,desc="物品回收返回"
+  ITEM_FAST_SYNTHESIS_PUSH = 130; // req=ItemFastSynthesisPush,desc="快捷合成请求"
+  ITEM_FAST_SYNTHESIS_NTF = 131; // res=ItemFastSynthesisNtf,desc="快捷合成返回"
+  PLAYER_STORE_HASH_PUSH = 132;// req=PlayerStoreHashPush,desc="背包hash缓存上行"
+  PLAYER_STORE_HASH_NTF = 133;// res=PlayerStoreHashNtf,desc="背包hash缓存回复"
+  ITEM_SYNTHESIS_PUSH = 134; // req=ItemSynthesisPush,desc="道具合成请求"
+  ITEM_SYNTHESIS_NTF = 135; // res=ItemSynthesisNtf,desc="道具合成返回"
+  ITEM_TRANSFER_PUSH = 136; // req=ItemTransferPush,desc="道具转换请求"
+  ITEM_TRANSFER_NTF = 137; // res=ItemTransferNtf,desc="道具转换返回"
+  ITEM_CRAFT_PUSH = 138; // req=ItemCraftPush,desc="道具合成请求"
+  ITEM_CRAFT_NTF = 139; // res=ItemCraftNtf,desc="道具合成返回"
+  ITEM_CRAFT_RECIPE_NTF = 140; // res=ItemCraftRecipeNtf,desc="道具合成配方通知"
+  ITEM_CRAFT_RECIPE_LEARN_PUSH = 141; // req=ItemCraftRecipeLearnPush,desc="道具合成配方学习请求"
+  ITEM_CRAFT_RECIPE_LEARN_NTF = 142; // res=ItemCraftRecipeLearnNtf,desc="道具合成配方学习返回"
+  ITEM_OPERATION_PUSH = 143; // req=ItemOperationPush,desc="道具操作请求"
+  ITEM_BATCH_OPERATION_PUSH = 144; // req=ItemBatchOperationPush,desc="道具批量操作请求"
+  ITEM_SUBMIT_REQ = 145; // req=ItemSubmitReq,desc="道具提交请求"
+  ITEM_SUBMIT_RES = 146; // res=ItemSubmitRes,desc="道具提交返回"
+
+  // scene 200-299
+  PLAYER_ENTER_SCENE_NTF = 200; // res=PlayerEnterSceneNtf,desc="S->C通知进入场景-step2"
+  ENTER_SCENE_READY_PUSH = 201;  // req=EnterSceneReadyPush,desc="C->S进场准备完成-step5"
+  ENTER_SCENE_PUSH = 202;// req=EnterScenePush,desc="C->S请求进入场景-step1"
+  ENTER_SCENE_FINISH_NTF = 203;  // res=EnterSceneFinishNtf,desc="S->C进入场景完成-step6"
+  PLAYER_PRE_ENTER_SCENE_PUSH = 204; //req=PreEnterScenePush,desc="C->S请求开始进场-step3"
+  PLAYER_PRE_ENTER_SCENE_NTF = 205; //res=PreEnterSceneNtf,desc="S->C通知开始进场-step4"
+
+  SCENE_RESET_BEGIN_NTF = 206;      //res=SceneResetBeginNtf
+  SCENE_RESET_SEND_FINISH_NTF = 207;    //res=SceneResetSendFinishNtf
+  SCENE_RESET_END_PUSH = 208;    //req=SceneResetEndPush
+  SCENE_RESET_END_NTF = 209;     //res=SceneResetEndNtf
+  LEVEL_INSTANCE_TAG_NTF = 210;   //res=LevelInstanceTagNtf,desc="S->C 关卡内Actor数据层同步"
+  SCENE_ENTITY_APPEAR_NTF = 211;  // res=SceneEntityAppearNtf
+  SCENE_ENTITY_DISAPPEAR_NTF = 212; // res=SceneEntityDisappearNtf
+  SCENE_ENTITY_CHANGE_NTF = 213; // res=SceneEntityChangeNtf
+  SCENE_TRANS_TO_POINT_REQ = 214; // req=SceneTransToPointReq
+  SCENE_TRANS_TO_POINT_RES = 215; // res=SceneTransToPointRes
+  ENTITY_JUMP_NTF = 216;  // res=EntityJumpNtf
+  PLAYER_EYE_POINT_STATE_NTF = 217; // res=PlayerEyePointStateNtf
+  SCENE_ENTITIES_MOVE_PUSH = 218; // req=SceneEntitiesMovePush
+  SCENE_ENTITIES_MOVE_NTF = 220;  // res=SceneEntitiesMoveNtf
+  ENTITY_FORCE_SYNC_REQ = 221;  // req=EntityForceSyncReq
+  ENTITY_FORCE_SYNC_RES = 222;  // res=EntityForceSyncRes
+  SCENE_PLAYER_INFO_NTF = 225;  // res=ScenePlayerInfoNtf
+  WORLD_PLAYER_LOCATION_NTF = 226;  // res=WorldPlayerLocationNtf
+  PERSONAL_SCENE_JUMP_REQ = 227;  // req=PersonalSceneJumpReq
+  PERSONAL_SCENE_JUMP_RES = 228;  // res=PersonalSceneJumpRes
+  PLAYER_ENTER_SCENE_INFO_NTF = 229;  // res=PlayerEnterSceneInfoNtf
+  JOIN_PLAYER_SCENE_REQ = 230;  // req=JoinPlayerSceneReq
+  JOIN_PLAYER_SCENE_RES = 231;  // res=JoinPlayerSceneRes
+  SCENE_KICK_PLAYER_REQ = 232;  // req=SceneKickPlayerReq
+  SCENE_KICK_PLAYER_RES = 233;  // res=SceneKickPlayerRes
+  SCENE_KICK_PLAYER_NTF = 234;  // res=SceneKickPlayerNtf
+  BACK_MY_WORLD_PUSH = 235;  // req=BackMyWorldPush,desc="回到玩家之前所在的场景"
+  SCENE_TIME_NTF = 237; // res=SceneTimeNtf
+  JOIN_PLAYER_FAIL_NTF = 239; // res=JoinPlayerFailNtf
+  WORLD_DATA_NTF = 240; // res=WorldDataNtf
+  WORLD_PLAYER_INFO_NTF = 241;  // res=WorldPlayerInfoNtf
+  SCENE_DATA_NTF = 242; // res=SceneDataNtf
+  SCENE_MESSAGE_PUSH = 243; // req=SceneMessagePush
+  SCENE_MESSAGE_NTF = 244;  // res=SceneMessageNtf
+
+  PLAY_MONTAGE_NTF = 246;//res=PlayMontageNtf,desc="广播montage给视野内其他玩家"
+
+  MINIMAP_INFO_PUSH = 247; //req=MinimapInfoPush,desc="地图标点信息请求"
+  MINIMAP_INFO_NTF = 248; //res=MinimapInfoNtf,desc="地图标点信息通知"
+  MINIMAP_TRACE_SPOT_PUSH = 249; //req=MinimapTraceSpotPush,desc="追踪地图标点请求"
+  MINIMAP_INFO_CHANGE_NTF = 250; //res=MinimapInfoChangeNtf,desc="地图标点变更信息通知"
+
+  CLIENT_INTERACT_PUSH = 257;      // req=ClientInteractPush
+  CLIENT_INTERACT_NTF = 258;      // res=ClientInteractNtf
+
+  GLOBAL_INTERACT_ACTOR_NTF = 259; //res=GlobalInteractActorNtf
+  SCENE_REPLACE_AVATAR_PUSH = 261;//req=SceneReplaceAvatarPush,desc=玩家请求更换要操作的avatar
+  SCENE_REPLACE_AVATAR_NTF = 262;//res=SceneReplaceAvatarNtf,desc=玩家更换操作的avatar广播通知
+
+  TELEPORT_BEGIN_NTF = 263;       // res=TeleportBeginNtf
+  PLAYER_RE_BORN_PUSH = 266;     // req=PlayerReBornPush
+  PLAYER_RE_BORN_NTF = 267;       // res=PlayerReBornNtf
+  SCENE_ENTITY_HOST_CHANGE_NTF = 268;   // res=SceneEntityHostChangeNtf
+
+  SCENE_COUNT_DOWN_NTF = 269; // res=SceneCountDownNtf
+
+  TELEPORT_PUSH = 271;     //req=TeleportPush,desc=传送请求
+
+  SCENE_COUNT_DOWN_PUSH = 272; //req=SceneCountDownPush
+
+  SCENE_TIME_OUT_PUSH = 273;  //req=SceneTimeOutPush,desc=场景玩法倒计时时间到点
+  SCENE_TIME_OUT_NTF = 274;  //res=SceneTimeOutNtf,desc=如果服务器时候还没到点，把服务器的时间同步给客户端
+  SCENE_STUCK_RESET_PUSH = 275; //req=SceneStuckResetReq,desc=卡死重置请求
+
+  SCENE_TEMPORARY_LEAVE_LIST_NTF = 276;  //res=SceneTemporaryLeaveListNtf,desc=玩法暂离数据全量通知
+  SCENE_TEMPORARY_LEAVE_UPDATE_NTF = 277; //res=SceneTemporaryLeaveUpdateNtf,desc=玩法暂离数据变更通知
+  GAME_PLAY_SUMMONED_CHANGE_NTF = 278;    //res=GamePlaySummonedChangeNtf,desc=玩法召唤物数据变化通知
+
+  SCENE_CREATE_PROJECTILE_PUSH = 280;//req=SceneCreateProjectilePush,desc=创建子弹飞行物请求
+  SCENE_CREATE_PROJECTILE_NTF = 281;//res=SceneCreateProjectileNtf,desc=创建子弹飞行物返回
+  SCENE_CREATE_SUMMON_PUSH = 282;//req=SceneCreateSummonPush,desc=创建召唤物请求
+  SCENE_CREATE_SUMMON_NTF = 283;//res=SceneCreateSummonNtf,desc=创建召唤物返回
+
+  // quest 300-399，未标1的协议暂时用不到
+  QUEST_STEP_LIST_NTF = 300; // res=QuestStepListNtf,desc=全量任务步骤通知 1
+  QUEST_STEP_LIST_UPDATE_NTF = 301; // res=QuestStepListUpdateNtf,desc=差量任务通知 1
+  QUEST_DEL_NTF = 302; // res=QuestDelNtf,desc=任务删除通知 1
+  QUEST_NTF = 303; // res=QuestNtf,desc=全量父任务通知 1
+  QUEST_UPDATE_NTF = 304; // res=QuestUpdateNtf,desc=差量父任务通知 1
+  QUEST_STEP_PROGRESS_UPDATE_PUSH = 305; // req=QuestStepProgressUpdatePush
+  QUEST_UNIT_NTF = 306; // res=QuestUnitNtf
+  CHAPTER_STATE_NTF = 307; // res=ChapterStateNtf
+  QUEST_STEP_PROGRESS_UPDATE_NTF = 308; // res=QuestStepProgressUpdateNtf,desc=任务进度更新通知 1
+  QUEST_FINISH_EXEC_PUSH = 309; // req=QuestFinishExecPush
+  QUEST_BEGIN_EXEC_NTF = 310; // res=QuestBeginExecNtf
+
+  QUEST_TRACING_PUSH = 311; // req=QuestTracingPush
+  QUEST_TRACING_NTF = 312; // res=QuestTracingNtf
+  //  QUEST_UPDATE_QUEST_VAR_REQ = 309; // req=QuestUpdateQuestVarReq
+  //  QUEST_UPDATE_QUEST_VAR_RES = 310; // res=QuestUpdateQuestVarRes
+  //  QUEST_UPDATE_QUEST_VAR_NTF = 311; // res=QuestUpdateQuestVarNtf
+  //  QUEST_GLOBAL_VAR_NTF = 312; // res=QuestGlobalVarNtf
+  //  CANCEL_FINISHED_PARENT_QUEST_NTF = 313; // res=CancelFinishedParentQuestNtf
+  QUEST_FINISH_PARENT_QUEST_PUSH = 313; // req=QuestFinishParentQuestPush
+  QUEST_TARGET_SHOW_NTF = 314; // res=QuestTargetShowNtf
+  GAME_FLOW_RESET_PUSH = 315; // res=GameFlowResetPush
+
+  //Ship 400 - 450
+  SHIP_ADD_NTF = 400; // res=ShipAddNtf
+  SHIP_LIST_NTF = 401;// res=ShipListNtf
+  SHIP_TALENT_LEVEL_UP_REQ = 402; //req=ShipTalentLevelUpReq, desc="天赋升级请求"
+  SHIP_TALENT_LEVEL_UP_RES = 403;//res=ShipTalentLevelUpRes, desc="天赋升级返回"
+  SHIP_TALENT_RESET_REQ = 404; //req=ShipTalentResetReq, desc="天赋重置请求"
+  SHIP_TALENT_RESET_RES = 405; //res=ShipTalentResetRes, desc="天赋重置返回"
+  SHIP_FEED_PUSH = 407;// req=ShipFeedPush, desc="海巡兽喂食请求"
+  SHIP_FEED_NTF = 408;// res=ShipFeedNtf, desc="海巡兽喂食通知"
+
+  DIALOGUE_RECORD_NTF = 410;// res=DialogueRecordNtf
+  DIALOGUE_NODE_NTF = 411;// res=DialogueNodeNtf
+
+  SHIP_ASSIGN_AVATAR_PUSH = 420;// req=ShipAssignAvatarPush, desc="海巡兽派驻avatar请求"
+  SHIP_ASSIGN_AVATAR_NTF = 421;// res=ShipAssignAvatarNtf, desc="海巡兽派驻avatar通知"
+  SHIP_CHANGE_GUN_PUSH = 422;// req=ShipChangeGunPush, desc="海巡兽更换炮台炮弹请求"
+  SHIP_CHANGE_GUN_NTF = 423;// res=ShipChangeGunNtf, desc="海巡兽更换炮台炮弹通知"
+
+  //  team 500-599
+  TEAM_CREATE_PUSH = 500; // req=CreateTeamPush,desc="创建队伍"
+  TEAM_CREATE_NTF = 501;// res=TeamInfoNtf,desc="创建队伍后的队伍数据"
+  TEAM_INFO_NTF = 502; // res=TeamInfoNtf,desc="队伍数据变更后通知"
+  TEAM_LIST_PUSH = 503;// req=GetTeamListPush,desc="获取所有队伍列表 请求"
+  TEAM_LIST_NTF = 504;// res=GetTeamListNtf,desc="获取所有队伍列表 数据"
+  TEAM_DETAIL_PUSH = 505;// req=GetTeamDetailPush,desc="获取队伍最新数据"
+  TEAM_DETAIL_NTF = 506;// res=TeamInfoNtf,desc="队伍数据变更后通知"
+  TEAM_JOIN_PUSH = 507;// req=JoinTeamPush,desc="获取队伍最新数据"
+  TEAM_JOIN_NTF = 508; // res=TeamInfoNtf,desc="发给当前玩家join 结果"
+  TEAM_EXIT_PUSH = 509; // req=ExitTeamPush,desc="退出队伍"
+  TEAM_EXIT_NTF = 510;// res=ExistTeamNtf,desc="退出队伍返回结果，给当前玩家"
+  TEAM_DISMISS_PUSH = 511;//req=DismissTeamPush,desc="解散队伍"
+  TEAM_DISMISS_NTF = 512;//res=DismissTeamNtf,desc="解散队伍通知"
+  TEAM_START_GAME_NTF = 513;//res=TeamStartGameNtf,desc="开始游戏"
+  TEAM_OWN_NTF = 514;// res=TeamInfoNtf,desc="玩家所在部队,当玩家登录后,服务器会主动通知"
+  TEAM_START_GAME_PUSH = 515;//req=TeamStartGamePush,desc="房主开始游戏"
+  TEAM_INVITE_PUSH = 516;//req=TeamInvitePush,desc="邀请对方加入队伍"
+  TEAM_INVITE_NTF = 517;//req=TeamInviteNtf,desc="邀请对方加入队伍通知"
+
+  // role补充 600-699
+  ROLE_FATIGUE_TRANSFORM_PUSH = 600;//req=RoleFatigueTransformPush,desc="玩家疲劳转化请求"
+  ROLE_FATIGUE_TRANSFORM_NTF = 601;//res=RoleFatigueTransformNtf,desc="玩家疲劳转化返回"
+  ROLE_GOT_COLLECT_REWARD_PUSH = 602;//req=RoleGotCollectRewardPush,desc="领取收集奖励请求"
+  ROLE_GOT_COLLECT_REWARD_NTF = 603;//res=RoleGotCollectRewardNtf,desc="领取收集奖励返回"
+  ROLE_COLLECT_REWARD_RECORD_PUSH = 604;//req=RoleCollectRewardRecordPush,desc="收集奖励记录请求"
+  ROLE_COLLECT_REWARD_RECORD_NTF = 605;//res=RoleCollectRewardRecordNtf,desc="收集奖励记录返回"
+  SURVEY_INFO_LIST_NTF = 606;//res=SurveyInfoListNtf,desc="问卷信息列表"
+  RECEIVE_SURVEY_REWARD_PUSH = 607;//req=ReceiveSurveyRewardPush,desc="问卷奖励领取"
+  ROLE_RECEIVE_LEVEL_REWARD_PUSH = 608;//req=RoleReceiveLevelRewardPush,desc="等级奖励领取"
+  ROLE_RECEIVE_LEVEL_REWARD_NTF = 609;//res=RoleReceiveLevelRewardNtf,desc="等级奖励领取"
+  ROLE_GOT_REWARD_LEVEL_LIST_NTF = 610;//res=RoleGotRewardLevelListNtf,desc="等级奖励已领取列表"
+
+  // SNS 700-750
+  SNS_DATA_LIST_NTF = 700; //res=SnsDataListNtf, desc="sns数据登录时全量通知"
+  SNS_DIALOGUE_UPDATE_NTF = 701; //res=SnsDialogueUpdateNtf, desc="sns数据增量更新通知"
+  SNS_DIALOGUE_NODE_FINISH_PUSH = 702;//req=SnsDialogueNodeFinishPush, desc="sns对话树节点完成请求"
+  SNS_DIALOGUE_NODE_FINISH_NTF = 703; //res=SnsDialogueNodeFinishNtf, desc="sns对话树节点完成通知"
+
+  //own Avatar 800-850
+  AVATAR_LIST_NTF = 800;//res=AvatarListNtf, desc="玩家所有的avatar 列表，登录时推送"
+  AVATAR_ADD_NTF = 801;//res=AvatarAddNtf, desc="新增avatar通知"
+  AVATAR_LEVEL_UP_REQ = 802;//req=AvatarLevelUpReq, desc="avatar升级请求"
+  AVATAR_LEVEL_UP_RES = 803;//res=AvatarLevelUpRes, desc="avatar升级返回"
+  AVATAR_EXCEED_REQ = 804;//req=AvatarExceedReq, desc="avatar突破请求"
+  AVATAR_EXCEED_RES = 805;//res=AvatarExceedRes, desc="avatar突破返回"
+  AVATAR_TRANS_NTF = 806;//res=AvatarTransNtf, desc="相同avatar自动转换成道具的通知"
+  AVATAR_SKILL_UPDATE_NTF = 807;//res=AvatarSkillUpdateNtf, desc="新增或者变更的技能信息的通知"
+  AVATAR_ADD_FAVORABILITY_EXP_REQ = 808;//req=AvatarAddFavorabilityExpReq, desc="添加好感度经验请求"
+  AVATAR_ADD_FAVORABILITY_EXP_RES = 809; //res=AvatarAddFavorabilityExpRes, desc="添加好感度经验返回"
+  AVATAR_GOT_FAVORABILITY_AWARD_REQ = 810;//req=AvatarGotFavorabilityAwardReq, desc="领取好感度奖励请求"
+  AVATAR_GOT_FAVORABILITY_AWARD_RES = 811;//res=AvatarGotFavorabilityAwardRes, desc="领取好感度奖励返回"
+  AVATAR_TALENT_LEVEL_UP_REQ = 812; //req=AvatarTalentLevelUpReq, desc="天赋升级请求"
+  AVATAR_TALENT_LEVEL_UP_RES = 813;//res=AvatarTalentLevelUpRes, desc="天赋升级返回"
+  AVATAR_TALENT_RESET_REQ = 814; //req=AvatarTalentResetReq, desc="天赋重置请求"
+  AVATAR_TALENT_RESET_RES = 815; //res=AvatarTalentResetRes, desc="天赋重置返回"
+  AVATAR_CONSTELLATION_UNLOCK_REQ = 816; //req=AvatarConstellationUnlockReq, desc="解锁命座请求"
+  AVATAR_CONSTELLATION_UNLOCK_RES = 817; //res=AvatarConstellationUnlockRes, desc="解锁命座返回"
+  AVATAR_STATE_NTF = 818;//res=AvatarStateNtf, desc="avatar状态变化通知"
+  AVATAR_UNLOCK_FAVORABILITY_CONTENT_PUSH = 819; //req=AvatarUnlockFavorabilityContentPush, desc="解锁好感度传记请求"
+  AVATAR_UNLOCK_FAVORABILITY_SECRET_STORY_NTF = 820;  //res=AvatarUnlockFavorabilitySecretStoryNtf, desc="解锁好感秘闻返回"
+  AVATAR_DATE_COMPLETED_LIST_NTF = 822; // res=AvatarDateCompletedListNtf, desc="已完成约会列表"
+  AVATAR_FINISH_FAVORABILITY_CONTENT_PUSH = 823; // req=AvatarFinishFavorabilityContentPush, desc="完成好感度传记请求"
+  AVATAR_GOT_FAVORABILITY_MAX_AWARD_PUSH = 824; // req=AvatarGotFavorabilityMaxAwardPush, desc="领取好感度Max奖励"
+  AVATAR_GOT_FAVORABILITY_MAX_AWARD_NTF = 825; // res=AvatarGotFavorabilityMaxAwardNtf, desc="领取好感度Max奖励"
+  AVATAR_FAVORABILITY_LIST_NTF = 826; // res=AvatarFavorabilityListNtf, desc="好感信息列表"
+  AVATAR_FAVORABILITY_UPDATE_NTF = 827; // res=AvatarFavorabilityUpdateNtf, desc="好感信息更新"
+
+  AVATAR_INTERACT_NTF = 828; // res=AvatarIntimacyNtf, desc="私密互动信息通知"
+  AVATAR_INTIMACY_BEGIN_PUSH = 829; //req=AvatarIntimacyBeginPush, desc="私密互动开始请求"
+  AVATAR_INTIMACY_BEGIN_RES = 830; //res=AvatarIntimacyBeginRes, desc="私密互动开始返回"
+  AVATAR_INTIMACY_STAGE_INFO_PUSH = 831; //req=AvatarIntimacyStageInfoPush, desc="私密互动进行中信息推送"
+  AVATAR_INTIMACY_CANCEL_PUSH = 832; //req=AvatarIntimacyCancelPush, desc="私密互动取消请求"
+  AVATAR_INTIMACY_END_NTF = 833; //res=AvatarIntimacyEndNtf, desc="私密互动结束通知"
+
+  AVATAR_MINI_GAME_SETTLE_PUSH = 834; //req=AvatarMiniGameSettlePush, desc="小游戏结算请求"
+  AVATAR_MINI_GAME_SETTLE_NTF = 835; //res=AvatarMiniGameSettleNtf, desc="小游戏结算通知"
+
+  //formation 851 - 899
+  FORMATION_SAVE_PUSH = 851;   //req=FormationSavePush, desc="保存编队请求"
+  FORMATION_SAVE_NTF = 852;   //res=FormationSaveNtf, desc="保存编队返回"
+  FORMATION_ACTIVE_PUSH = 853; //req=FormationActivePush, desc="激活编队请求"
+  FORMATION_ACTIVE_NTF = 854; //res=FormationActiveNtf, desc="激活编队推送"
+  FORMATION_NTF = 855;      //res=FormationNtf, desc="玩家所有的编队列表，登录时推送"
+  FORMATION_CHANGE_NTF = 856; //res=FormationChangeNtf, desc="编队变化时的推送"
+
+  //DropSystem 900 - 949
+  DROP_SYSTEM_NTF = 900;//res=DropSystemNtf, desc="掉落系统的通用通知"
+
+  //Shop 950 - 999
+  BUY_SHOP_ITEM_PUSH = 950; //req=BuyShopItemPush, desc="购买商品请求"
+  BUY_SHOP_ITEM_NTF = 951; //res=BuyShopItemNtf, desc="购买商品返回"
+  REFRESH_SHOP_ITEM_PUSH = 952; //req=RefreshShopPush, desc="刷新商品列表请求"
+  REFRESH_SHOP_ITEM_NTF = 953; //res=RefreshShopNtf, desc="刷新商品列表推送"
+  SHOP_RECORD_NTF = 954;       //res=ShopRecordNtf, desc="商品购买记录推送"
+  SHOP_CREATE_PAY_ORDER_NTF = 955; //res=ShopCreatePayOrderNtf, desc="商品购买创建订单推送"
+
+  //MailSystem 1000 - 1499
+  MAIL_LIST_REQ = 1000; //req=MailListReq, desc="玩家的邮件请求"
+  MAIL_LIST_RES = 1001; //res=MailListRes, desc="玩家的邮件返回"
+  MAIL_NEW_NTF = 1002; //res=NewMailNtf, desc="新邮件通知"
+  MAIL_READ_REQ = 1003; //req=ReadMailReq, desc="玩家的读取邮件请求"
+  MAIL_READ_RES = 1004; //res=ReadMailRes, desc="玩家的读取邮件返回"
+  MAIL_DEL_PUSH = 1005; //req=DelMailPush, desc="删除邮件请求"
+  MAIL_DEL_NTF = 1006;  //res=DelMailNtf, desc="删除邮件返回"
+  MAIL_GOT_AWARD_REQ = 1007; //req=GotMailAwardReq, desc="领取邮件附件请求"
+  MAIL_GOT_AWARD_RES = 1008; //res=GotMailAwardRes, desc="领取邮件附件返回"
+  MAIL_SET_COLLECT_REQ = 1009; //req=MailSetCollectReq, desc="邮件设置收藏请求"
+  MAIL_SET_COLLECT_RES = 1010; //res=MailSetCollectRes, desc="邮件设置收藏返回"
+
+  //MallSystem 1500 - 1600
+  MALL_BUY_GOODS_REQ = 1500; //req=MallBuyGoodsReq, desc="游戏内货币购买请求"
+  MALL_BUY_GOODS_RES = 1501; //res=MallBuyGoodsRes, desc="游戏内货币购买返回"
+  MALL_CREATE_ORDER_REQ = 1502; //req=MallCreateOrderReq, desc="需要拉起sdk的支付的，创建Ssdk订单请求"
+  MALL_CREATE_ORDER_RES = 1503; //res=MallCreateOrderRes, desc="需要拉起sdk的支付的，创建Ssdk订单返回"
+  //发货
+  MALL_DELIVER_GOODS_TO_GAME = 1504;
+  MALL_DELIVER_GOODS_NTF = 1505; //res=MallDeliverGoodsNtf, desc="发货"
+
+  //Activity活动 1600 - 1800
+  PLAYER_ACTIVITY_LIST_NTF = 1600;//res=PlayerActivityListNtf, desc="活动信息列表通知"
+  PLAYER_ACTIVITY_UPDATE_NTF = 1601;//res=PlayerActivityUpdateNtf, desc="活动信息变更通知"
+  PLAYER_ACTIVITY_RECEIVE_AWARD_PUSH = 1602;//req=PlayerActivityReceiveAwardPush, desc="领取活动奖励请求"
+  PLAYER_ACTIVITY_RECEIVE_AWARD_NTF = 1603;//res=PlayerActivityReceiveAwardNtf, desc="领取活动奖励返回"
+
+
+  //随机actor推送玩法
+  RANDOM_ACTOR_PUSH_LIST_NTF = 1800;//res=RandomActorPushListNtf, desc="RandomActorPush信息列表通知"
+  RANDOM_PUSH_ACTOR_UPDATE_NTF = 1801;//res=RandomPushActorUpdateNtf, desc="RandomActorPush信息变更通知"
+  RANDOM_PUSH_ACTOR_REMOVE_NTF = 1802;//res=RandomPushActorRemoveNtf, desc="RandomActorPush移除通知"
+  RANDOM_IS_LAND_POINT_NTF = 1803;//res=RandomIsLandPointNtf, desc="RandomIsLand积分通知"
+
+  MISSION_LIST_NTF = 1900;//res=MissionListNtf, desc="成就列表"
+  MISSION_LIST_UPDATE_NTF = 1901;//res=MissionListNtf, desc="成就列表"
+  MISSION_GET_GIFT_PUSH = 1902;//req=MissionGetGiftPush, desc="领奖"
+
+  DAILYTASK_NTF = 1903;//res=DailyTaskNtf, desc="每日任务"
+  DAILYTASK_GET_GIFT_PUSH = 1904;//req=DailyTaskGetGiftPush, desc="领取每日任务"
+  DAILYTASK_GET_GIFT_NTF = 1905;//res=DailyTaskGetGiftNtf, desc="领取每日任务返回"
+
+  GUIDETASK_NTF = 1906;//res=GuideTaskNtf, desc="新手引导"
+  GUIDETASK_GET_GIFT_PUSH = 1907;//req=GuideTaskGetGiftPush, desc="领取新手引导"
+  GUIDETASK_GET_GIFT_NTF = 1908;//res=GuideTaskGetGiftNtf, desc="领取新手引导返回"
+
+
+  //fortest
+  LOGIN_INIT_REQUEST = 2000;
+  PERFORMANCE_TEST_REQ = 2001;
+  PERFORMANCE_TEST_RES = 2002;
+  DIRECT_TO_TEAM_REQ = 2003;
+  DIRECT_TO_TEAM_RES = 2004;
+  RPC_REQ_TEST = 2005;
+  MAP_AOI_TEST_REQ = 2006;
+  MAP_AOP_TEST_RES = 2007;
+  PACKET_SIZE_TEST_NTF = 2008; //res=PacketSizeTestNtf, desc="网络包size测试"
+
+  // for battle
+  //  BATTLE_GA_PUSH = 3007; //req=GAPush, desc="C->S  GA 播放“
+  //  BATTLE_COMBO_PUSH = 3009; //req=ComboPush, desc="C->S  Combo 播放“
+  //  BATTLE_MTG_PUSH = 3011;//req=MontagePush, desc="C->S  Montage 播放“
+  //  BATTLE_MTG_NTF = 3012;//res=MontageNtf, desc="=S->C  Montage 播放“
+
+  //  BATTLE_BUFF_PUSH = 3013;//req=BuffAddPush, desc="C->S  客户端添加BUFF“
+  BATTLE_BUFF_NTF = 3014;//res=BuffAddNtf, desc="S->c  服务器通知客户端添加BUFF“
+  BATTLE_LOG_PUSH = 3015;//req=BattleLogPush, desc="C->S   伤害“
+  BATTLE_PROPS_NTF = 3016;//res=ActorPropsChangeNtf, desc="S->C (other player) 战斗属性变更 包括 props skill, state“
+  BATTLE_PROPS_RESET_NTF = 3017;//res=EntityBattleInfoResetNtf ,  desc="S->C 养成属性变更，重置所有属性
+  MON_LEVEL_BATTLE_PUSH = 3018;//req=MonLevelBattlePush, desc="怪物脱战通知"
+  BATTLE_STATE_PUSH = 3019;//req=BattleStatePush, desc="战斗状态"
+  BATTLE_EVENT_PUSH = 3020;//req=BattleEventPush, desc="战斗评分事件"
+  OCEAN_BATTLE_PUSH = 3021;//req=BattleOceanLogPush, desc="静海战斗"
+  OCEAN_BATTLE_NTF = 3022;//res=BattleOceanLogNtf, desc="静海战斗结果"
+
+  //homeSystem 3400-3499
+  HOME_INFO_NTF = 3400;//res=HomeInfoNtf, desc="家园信息推送"
+  HOME_LEVEL_UP_REQ = 3401;//req=HomeLevelUpReq, desc="家园升级请求"
+  HOME_LEVEL_UP_RES = 3402;//res=HomeLevelUpRes, desc="家园升级返回"
+  HOME_WISH_NTF = 3403;    //res=HomeWishNtf, desc="家园挂机推送"
+  HOME_WISH_BEGIN_REQ = 3404; //req=HomeWishBeginReq, desc="家园挂机请求"
+  HOME_WISH_BEGIN_RES = 3405;//res=HomeWishBeginRes, desc="家园挂机返回"
+  HOME_WISH_FINISH_REQ = 3406;//req=HomeWishFinishReq, desc="家园挂机结束请求"
+  HOME_WISH_FINISH_RES = 3407;//res=HomeWishFinishRes, desc="家园挂机结束返回"
+  HOME_ORDER_NTF = 3408;//res=HomeOrderNtf, desc="家园订单推送"
+  HOME_ORDER_REFRESH_PUSH = 3409;//req=HomeOrderRefreshPush, desc="家园订单刷新请求"
+  HOME_ORDER_FINISH_PUSH = 3410;//req=HomeOrderFinishPush, desc="家园订单完成请求"
+  HOME_ORDER_CHANGE_NTF = 3411;//res=HomeOrderChangeNtf, desc="家园订单变化推送"
+  HOME_PROSPERITY_NTF = 3412;//res=HomeProsperityNtf, desc="家园繁荣度推送"
+  HOME_FOOD_RECIPE_NTF = 3413;//res=HomeFoodRecipeNtf, desc="家园食物配方推送"
+  HOME_FOOD_COOK_PUSH = 3414;//req=HomeFoodCookPush, desc="家园食物烹饪请求"
+  HOME_FOOD_RECIPE_LEARN_PUSH = 3415;//req=HomeFoodRecipeLearnPush, desc="家园食物配方学习请求"
+  HOME_FOOD_RECIPE_LEARN_NTF = 3416;//res=HomeFoodRecipeLearnNtf, desc="家园食物配方学习推送"
+  HOME_FOOD_INFO_NTF = 3417;//res=HomeFoodInfoNtf, desc="家园食物信息推送"
+  HOME_FOOD_HUNGER_CHANGE_NTF = 3418;//res=HomeHungerChangeNtf, desc="家园食物饥饿变化推送"
+  HOME_FOOD_BUFF_CHANGE_NTF = 3419;//res=HomeFoodBuffChangeNtf, desc="家园食物buff变化推送"
+  HOME_SERMON_DAY_SHOW_PUSH = 3420;//req=HomeSermonDayShowPush, desc="家园证道日显示请求"
+  HOME_GATHER_START_PUSH = 3421;//req=HomeGatherStartPush, desc="家园生产开始请求"
+  HOME_GATHER_START_NTF = 3422;//res=HomeGatherStartNtf, desc="家园生产开始回包"
+  HOME_BRISTLE_NTF = 3423;//res=HomeBristleNtf, desc="家园采集信息推送"
+  HOME_TECH_NTF = 3424;//res=HomeTechNtf, desc="家园科技推送"
+  HOME_TECH_LEARN_PUSH = 3425;//req=HomeTechLearnPush, desc="家园科技学习请求"
+  HOME_TECH_CHANGE_NTF = 3426;//res=HomeTechChangeNtf, desc="家园科技变化推送"
+  HOME_DISPATCH_START_TASK_PUSH = 3427;//req=HomeDispatchStartTaskPush, desc="家园任务开始请求"
+  HOME_DISPATCH_START_TASK_NTF = 3428;//res=HomeDispatchStartTaskNtf, desc="家园任务开始推送"
+  //HOME_DISPATCH_SELECT_EVENT_OP_PUSH = 3429;//req=HomeDispatchSelectEventOpPush, desc="家园任务选择事件操作请求"
+  //HOME_DISPATCH_SELECT_EVENT_OP_NTF = 3430;//res=HomeDispatchSelectEventOpNtf, desc="家园任务选择事件操作推送"
+  HOME_DISPATCH_SETTLE_TASK_PUSH = 3431;//req=HomeDispatchSettleTaskPush, desc="家园任务结算请求"
+  HOME_DISPATCH_SETTLE_TASK_NTF = 3432;//res=HomeDispatchSettleTaskNtf, desc="家园任务结算推送"
+  HOME_DISPATCH_INFO_LIST_NTF = 3433;//res=HomeDispatchInfoListNtf, desc="家园任务列表推送"
+  HOME_DISPATCH_END_TASK_PUSH = 3434;//req=HomeDispatchEndTaskPush, desc="家园任务结束请求"
+  HOME_DISPATCH_END_TASK_NTF = 3435;//res=HomeDispatchEndTaskNtf, desc="家园任务结束推送"
+  HOME_BUILDING_BUILD_PUSH = 3436;//req=HomeBuildingBuildPush, desc="家园建筑建造请求"
+  HOME_BUILDING_LEVEL_UP_PUSH = 3438;//req=HomeBuildingLevelUpPush, desc="家园建筑升级请求"
+  HOME_GATHER_FETCH_PRODUCT_PUSH = 3440;//req=HomeGatherFetchProductPush, desc="家园产物获取请求"
+  HOME_GATHER_FETCH_PRODUCT_NTF = 3441;//res=HomeGatherFetchProductNtf, desc="家园产物获取推送"
+  HOME_BRISTLE_PRODUCT_NTF = 3442;//res=HomeBristleProductNtf, desc="家园采集信息推送"
+  HOME_BRISTLE_CHANGE_NTF = 3443;//res=HomeBristleChangeNtf, desc="家园采集变化推送"
+  HOME_BRISTLE_UNLOCK_NTF = 3444;//res=HomeBristleUnlockNtf, desc="家园采集解锁推送"
+
+  //GacahaSystem 3500 - 3599
+  PULL_GACHA_REQ = 3500; //req=PullGachaReq, desc="抽卡请求"
+  PULL_GACHA_RES = 3501; //res=PullGachaRes, desc="抽卡返回"
+  GACHA_GROUP_LIST_NTF = 3502; //res=GachaGroupListNtf, desc="卡组列表"
+  //PULL_GACHA_RECORD_LIST_PUSH = 3503;//req=PullGachaRecordListPush, desc="抽卡记录请求"
+  //PULL_GACHA_RECORD_LIST_NTF = 3504;//res=PullGachaRecordListNtf, desc="抽卡记录返回"
+
+  //Maze 3600-3699
+  MAZE_INFO_LIST_NTF = 3600;  //res=MazeInfoListNtf, desc="深渊列表"
+  RECEIVE_MAZE_STAR_AWARD_REQ = 3601;  //req=ReceiveMazeStarAwardReq, desc="领取深渊星级奖励请求"
+  RECEIVE_MAZE_STAR_AWARD_RES = 3602;  //res=ReceiveMazeStarAwardRes, desc="领取深渊星级奖励返回"
+  CUR_MAZE_LAYER_INFO_UPDATE_NTF = 3604; //res=CurMazeLayerInfoUpdateNtf, desc="更新当前深渊信息"
+  RESTART_CHALLENGE_MAZE_LAYER_REQ = 3605; //req=RestartChallengeMazeLayerReq, desc="重新开始深渊请求"
+  RESTART_CHALLENGE_MAZE_LAYER_RES = 3606; //res=RestartChallengeMazeLayerRes, desc="重新开始深渊返回"
+  END_CHALLENGE_MAZE_LAYER_REQ = 3607; //req=EndChallengeMazeLayerReq, desc="结束深渊请求"
+  END_CHALLENGE_MAZE_LAYER_RES = 3608; //res=EndChallengeMazeLayerRes, desc="结束深渊返回"
+  MAZE_LAYER_CHALLENGE_TIME_OUT_PUSH = 3609; //req=MazeLayerChallengeTimeOutPush, desc="挑战时间到点请求"
+  MAZE_LAYER_CHALLENGE_TIME_OUT_NTF = 3610; //res=MazeLayerChallengeTimeOutNtf, desc="挑战时间到点返回"
+
+  MAZE_NODE_SET_FLAG_PUSH = 3614; //req=MazeNodeSetFlagPush, desc="设置节点flag请求"
+  RECEIVE_MAZE_FIRST_PASS_AWARD_REQ = 3615; //req=ReceiveMazeFirstPassAwardReq, desc="领取首通奖励请求"
+  RECEIVE_MAZE_FIRST_PASS_AWARD_RES = 3616; //res=ReceiveMazeFirstPassAwardRes, desc="领取首通奖励返回"
+  MAZE_SET_IS_UPLOAD_FORMATION_PUSH = 3617; //req=MazeSetIsUploadFormationPush, desc="设置是否上传队伍请求"
+  NEXT_MAZE_OPEN_NTF = 3618; //res=NextMazeOpenNtf, desc="通知新的深渊开启"
+
+  // 木灵
+  MU_SPRITE_EVENT_GROUP_PUSH = 3619;//req=MuSpriteEventGroupPush, desc="木灵交互时，客户端请求木灵交互事件组id"
+  MU_SPRITE_EVENT_GROUP_NTF = 3620;//res=MuSpriteEventGroupNtf, desc="广播木灵事件组给客户端"
+  MU_SPRITE_EVENT_SELECT_PUSH = 3621; //req=MuSpriteEventSelectPush, desc="选择木灵事件"
+  MU_SPRITE_EVENT_SELECT_NTF = 3622; //res=MuSpriteEventSelectNtf, desc="选择木灵事件结果返回(投骰子)"
+  MU_SPRITE_EVENT_ABANDON_PUSH = 3623;// req=MuSpriteEventAbandonPush, desc="放弃重投骰子"
+
+  // 祈玉本
+  MARK_LEVEL_DATA_NTF = 3625;//res=MarkLevelDataNtf, desc="玩家进入祈玉本，玩法信息通知"
+  MARK_LEVEL_SELECT_ASTROLABE_PUSH = 3626;//req=MarkLevelSelectAstrolabePush, desc="玩家进入祈玉本选择本源"
+  MARK_LEVEL_PRE_INLAY_PUSH = 3627;//req=MarkLevelPreInlayPush, desc="祈玉本内祈玉预镶嵌请求"
+  MARK_LEVEL_ASTROLABE_UPDATE_NTF = 3628;//res=MarkLevelAstrolabeUpdateNtf, desc="祈玉本内本源信息变更通知"
+  MARK_LEVEL_DISORDER_UPDATE_NTF = 3629;//res=MarkLevelDisorderUpdateNtf, desc="祈玉本内紊乱值信息变更通知"
+  MARK_LEVEL_SETTLE_PUSH = 3630;//req=MarkLevelSettlePush, desc="祈玉本结算请求"
+  MARK_LEVEL_END_PUSH = 3631;//req=MarkLevelEndPush, desc="玩家主动结算玩法"
+  MARK_LEVEL_END_NTF = 3632;//res=MarkLevelEndNtf, desc="通知客户端进行结算"
+  MARK_LEVEL_SAFE_BOX_PUSH = 3633;//req=MarkLevelSafeBoxPush, desc="保险箱存入请求"
+  MARK_LEVEL_SAFE_BOX_NTF = 3634;//res=MarkLevelSafeBoxNtf, desc="保险箱存入返回通知"
+  MARK_LEVEL_INLAY_COMPLETE_PUSH = 3635;//req=MarkLevelInlayCompletePush, desc="祈玉本镶嵌完成请求"
+
+  //Privilege 3700-3749
+  PRIVILEGE_LIST_NTF = 3700; //res=PrivilegeNtf, desc="特权列表通知"
+  PRIVILEGE_AWARD_NTF = 3701; //res=PrivilegeAwardNtf, desc="特权奖励通知"
+
+  //ResourceLevel 3750-3800
+  RESOURCE_LEVEL_ENTRANCE_DISCOVER_NTF = 3751;  //res=ResourceLevelEntranceDiscoverNtf, desc="资源副本发现入口"
+  RESOURCE_LEVEL_INFO_NTF = 3753; //res=ResourceLevelInfoNtf, desc="资源副本信息"
+
+  //Secene dungeon 3801-3900
+  SCENE_SUMMARY_NTF = 3801;  //res=SceneSummaryNtf, desc="副本结算消息"
+  TRAIN_LEVEL_INFO_NTF = 3802;  //res=TrainLevelInfoNtf, desc="训练副本信息"
+
+  //BossLevel  3901-3950
+  BOSS_LEVEL_INFO_NTF = 3901; //res=BossLevelInfoNtf, desc="boss本信息"
+  RECEIVE_BOSS_LEVEL_POINT_AWARD_PUSH = 3902; //req=ReceiveBossLevelPointAwardPush, desc="领取boss挑战本积分奖励"
+  RECEIVE_BOSS_LEVEL_POINT_AWARD_NTF = 3903;  //res=ReceiveBossLevelPointAwardNtf, desc="领取boss挑战本积分奖励"
+  BOSS_LEVEL_SELECT_DEBUFF_PUSH = 3904; //req=BossLevelSelectDebuffPush, desc="选择boss挑战本debuff"
+  BOSS_LEVEL_SELECT_DEBUFF_NTF = 3905; //res=BossLevelSelectDebuffNtf, desc="选择boss挑战本debuff"
+
+  //Astrolabe  3951-3960
+  PLAYER_ASTROLABE_PACK_LIST_NTF = 3951;  //res=PlayerAstrolabePackListNtf, desc="获得所有本源列表"
+  ASTROLABE_PACK_CHANGE_NTF = 3952;  //res=AstrolabePackChangeNtf, desc="本源改变"
+  ASTROLABE_ACTIVATE_PUSH = 3953;  //req=AstrolabeActivatePush, desc="本源激活请求"
+  ASTROLABE_ACTIVATE_NTF = 3954;  //res=AstrolabeActivateNtf, desc="本源激活返回"
+  ASTROLABE_CHANGE_NAME_PUSH = 3955; //req=AstrolabeChangeNamePush, desc="本源改名请求"
+  ASTROLABE_CHANGE_NAME_NTF = 3956; //res=AstrolabeChangeNameNtf, desc="本源改名返回"
+  ASTROLABE_DEL_PUSH = 3957; //req=AstrolabeDelPush, desc="本源删除请求"
+  ASTROLABE_LOCK_PUSH = 3958; //req=AstrolabeLockPush, desc="本源锁定请求"
+  ASTROLABE_LOCK_NTF = 3959; //res=AstrolabeLockNtf, desc="本源锁定返回"
+  ASTROLABE_INLAY_MARK_PUSH = 3960; //req=AstrolabeInlayMarkPush, desc="本源镶嵌请求"
+
+  //harbor玲珑蟾 3981-3999
+  HARBOR_SUBMIT_ITEM_PUSH = 3981;//req=HarborSubmitItemPush,desc="玲珑蟾提交物品请求"
+  HARBOR_SUBMIT_ITEM_NTF = 3982;//res=HarborSubmitItemNtf,desc="玲珑蟾提交物品通知"
+  HARBOR_INFO_LIST_NTF = 3983;//res=HarborInfoListNtf,desc="玲珑蟾信息列表"
+
+  // stat-trac server msg id  4_000  -  4_030
+  PULL_GACHA_RECORD_LIST_PUSH = 4000;//req=PullGachaRecordListPush, desc="抽卡记录请求"
+  PULL_GACHA_RECORD_LIST_NTF = 4001;//res=PullGachaRecordListNtf, desc="抽卡记录返回"
+  SCENE_FOG_DATA_SAVE_PUSH = 4002;//req=SceneFogDataSavePush, desc="场景迷雾数据保存请求"
+  SCENE_FOG_DATA_GET_PUSH = 4003;//req=SceneFogDataGetPush, desc="获取场景迷雾数据请求"
+  SCENE_FOG_DATA_GET_NTF = 4004;//res=SceneFogDataGetNtf, desc="获取场景迷雾数据返回"
+  MAZE_CHALLENGE_FORMATION_LIST_PUSH = 4008; //req=MazeChallengeFormationListPush,desc="深渊挑战阵容列表请求"
+  MAZE_CHALLENGE_FORMATION_LIST_NTF = 4009; //res=MazeChallengeFormationListNtf,desc="深渊挑战阵容列表通知"
+
+
+  //anti-cheating  4_030  - 4_096
+  ANTI_CHEAT_LOGIN_NTF = 4030;//res=AntiCheatLoginNtf, desc ="服务器发送客户端票据,通过客户端的 ace_sdk_client_log_in 接口将票据传入"
+  ANTI_CHEAT_CLIENT_DATA_PUSH = 4031;//req=AntiCheatClientDataPush, desc = "客户端上传,游戏服务器透传ACE数据"
+  ANTI_CHEAT_SERVER_DATA_NTF = 4032;//res=AntiCheatServerDataNtf, desc ="游戏服务器获取ACE数据，推送给游戏客户端"
+
+
+}

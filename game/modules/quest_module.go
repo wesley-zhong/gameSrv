@@ -98,7 +98,7 @@ func (questModule *QuestModule) FindQuestByEventId(evId int32) []*Quest {
 }
 
 func (questModule *QuestModule) RemoveQuest(questId int64) {
-
+	delete(questModule.DataDO.Quests, questId)
 }
 
 func (questModule *QuestModule) OnLogout() {

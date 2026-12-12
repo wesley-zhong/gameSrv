@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"gameSrv/game/active"
 	_ "gameSrv/game/constants"
 	"gameSrv/game/controller"
 	"gameSrv/game/dal"
@@ -72,6 +73,10 @@ func main() {
 	// init modules
 	quest.Init()
 	unlock.InitEvents()
+
+	//init activity
+	active.PlayerActivityServiceInstance.Init()
+	active.ActivityManagerInstance.StartLoadActivityConfig()
 
 	//start server
 	serverNetworkHandler := &network.ServerEventHandler{}

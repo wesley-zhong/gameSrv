@@ -23,5 +23,8 @@ func init() {
 
 	tcp.RegisterCallPlayerMethod(int32(protoGen.MsgId_DIRECT_TO_GAME), &protoGen.EchoReq{}, directToGame)
 
+	//activity msg
+	tcp.RegisterCallPlayerMethod(int32(protoGen.MsgId_PLAYER_ACTIVITY_RECEIVE_AWARD_PUSH), &protoGen.PlayerActivityReceiveAwardPush{}, activityReceiveAwardHandler)
+
 	//add  msg  to game server
 }

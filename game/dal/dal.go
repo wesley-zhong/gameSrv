@@ -13,6 +13,7 @@ var QuestDAO *orm.MongodbDAO[modules.QuestDO]
 var WorldDAO *orm.MongodbDAO[modules.WorldDO]
 var UnlockDAO *orm.MongodbDAO[modules.UnlockDO]
 var TeamDAO *orm.MongodbDAO[modules.TeamDO]
+var ActivityDAO *orm.MongodbDAO[modules.PlayerActivityDO]
 
 func InitMongoDB(addr string, userName string, pwd string) error {
 	err := orm.InitMongoDB(addr, userName, pwd)
@@ -25,6 +26,7 @@ func InitMongoDB(addr string, userName string, pwd string) error {
 	WorldDAO = &orm.MongodbDAO[modules.WorldDO]{Collection: orm.GetDBConnTable("game", "world")}
 	UnlockDAO = &orm.MongodbDAO[modules.UnlockDO]{Collection: orm.GetDBConnTable("game", "unlock")}
 	TeamDAO = &orm.MongodbDAO[modules.TeamDO]{Collection: orm.GetDBConnTable("game", "team")}
+	ActivityDAO = &orm.MongodbDAO[modules.PlayerActivityDO]{Collection: orm.GetDBConnTable("game", "activity")}
 	return nil
 }
 

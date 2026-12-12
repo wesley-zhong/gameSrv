@@ -114,5 +114,17 @@ const (
      * 永不触发
      */
     BuffTriggerEventEnum_NEVER = 25;
+    /**
+     * 角色行为引起的结晶消耗
+     */
+    BuffTriggerEventEnum_CHARACTER_ACTION_CONSUME_ABNORMAL = 26;
+    /**
+     * 角色行为引起的结晶消耗(通知整个编队)
+     */
+    BuffTriggerEventEnum_CHARACTER_ACTION_CONSUME_ABNORMAL_ALL = 27;
+    /**
+     * 造成伤害时BySkillType
+     */
+    BuffTriggerEventEnum_DO_DAMGE_BY_SKILLTYPE = 28;
 )
 

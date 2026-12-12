@@ -1,0 +1,57 @@
+syntax = "proto3";
+option java_package = "com.game.protoGen";
+option go_package = "/protoGen";
+
+import "ProtoCommon.proto";
+
+
+//************************************ common *************************************
+
+message ActivityInfo {
+  int32 activity_id = 1;//活动id,即cfg的唯一id
+  int32 activity_type = 2;//活动类型
+  int64 start_time = 3;//活动开始时间
+  int64 end_time = 4;//活动结束时间
+  int64 receive_time = 5;//玩家接取活动的时间
+  bytes data = 6;//不同活动类型对应的序列化数据
+}
+
+//************************************ DbProto *************************************
+
+//登录奖励活动信息
+message LoginDaysActivityDb {
+  int32 days = 1;
+  int64 last_reset_time = 2;
+  repeated int64 received_days = 3;
+}
+
+
+//************************************ 协议Proto *************************************
+
+//玩家活动列表通知
+message PlayerActivityListNtf {
+  repeated ActivityInfo info = 1; //活动信息列表
+}
+
+//玩家活动信息变更 或 新接取活动
+message PlayerActivityUpdateNtf {
+  ActivityInfo info = 1; //活动信息
+}
+
+//登录奖励活动
+message LoginDaysActivity {
+  int32 days = 1;
+  repeated int64 received_days = 2;
+}
+
+//领取活动奖励请求
+message PlayerActivityReceiveAwardPush {
+  int32 activity_id = 1;
+  repeated int64 params = 2; //由活动自己定义
+}
+
+//领取活动奖励返回
+message PlayerActivityReceiveAwardNtf {
+  int32 activity_id = 1;
+  repeated AwardItem rewards = 2; //获得奖励列表
+}

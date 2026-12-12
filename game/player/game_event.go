@@ -2,14 +2,30 @@ package player
 
 import (
 	"gameSrv/game/gameevent"
+	"gameSrv/game/modules"
 	"gameSrv/pkg/event"
 	"gameSrv/pkg/log"
+	"gameSrv/pkg/scene"
 )
 
 func InitEvents() {
 	event.InitEventDispatcher(1024)
 	event.Dispatcher.Register(gameevent.LoginEventID, LoginEventHandler)
 	event.Dispatcher.Register(gameevent.DisconnectEventID, DisconnectEventHandler)
+
+	//注入modules包需要的回调,解决循环导入
+	gameevent.SetOnlinePlayerForeach(foreachOnlinePlayer)
+	modules.SetModuleGetter(func(gp scene.IGamePlayer, moduleId modules.ModuleTypeId) any {
+		return GetModule[any](gp, moduleId)
+	})
+}
+
+// foreachOnlinePlayer 遍历所有在线玩家
+func foreachOnlinePlayer(fn func(gp scene.IGamePlayer)) {
+	RoleOlineMgr.Range(func(pid int64, gp *GamePlayer) bool {
+		fn(gp)
+		return true
+	})
 }
 
 // event handlers

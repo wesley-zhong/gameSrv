@@ -35,3 +35,16 @@ func (unlock *UnlockModule) AddFntId(fntId int32) {
 	unlock.DataDO.fntId = unlock.fntIds
 	unlock.MarkDirty()
 }
+
+// IsUnlock 判断系统功能是否已解锁
+func (unlock *UnlockModule) IsUnlock(sysFunMenuId int32) bool {
+	if unlock.DataDO == nil {
+		return false
+	}
+	for _, fntId := range unlock.DataDO.fntId {
+		if fntId == sysFunMenuId {
+			return true
+		}
+	}
+	return false
+}

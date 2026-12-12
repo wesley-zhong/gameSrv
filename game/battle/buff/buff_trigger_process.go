@@ -47,7 +47,6 @@ func initTriggerFunctions() {
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_DO_DAMGE_BY_SKILLTYPE] = onDoDamageBySkillTypeTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_DO_HEAL] = onDoDamageTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_DO_CRITICAL_DAMAGE] = onDoCriticalDamageTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_DO_CRITICAL_DAMAGE_BY_SKILLTYPE] = onDoCriticalDamageBySkillTypeTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_BE_HITED] = onBeHitedTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_BE_DAMAGED] = onBeDamagedTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_BE_HEAL] = onBeDamagedTrigger
@@ -58,11 +57,6 @@ func initTriggerFunctions() {
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_Kill_MONSTER_TARGET] = onKilledMonsterTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_PERFECT_DODGE] = onDefaultTrueTrigger
 	buffTriggerFunctions[cfg.BuffTriggerEventEnum_PARRY_BEGIN] = onDefaultTrueTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_SHIP_FIRE] = onShipFiredTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_SHIP_FIRE_EFFECT] = onShipFiredBulletTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_CLIP_CHANGE] = onClipChangeTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_CLIP_RELOAD] = onClipReloadTrigger
-	buffTriggerFunctions[cfg.BuffTriggerEventEnum_SHIP_SPEED_UP] = onShipSpeedUpTrigger
 }
 
 // onAvatarEnterTeamTrigger checks enter team condition
@@ -256,40 +250,6 @@ func onShipFiredTrigger(param interface{}, event *cfg.TriggerEvent) bool {
 	// TODO: Implement when ShipFireEvent type is available
 	_ = shipFireParam
 	return false
-}
-
-// onShipFiredBulletTrigger checks ship fire bullet condition
-func onShipFiredBulletTrigger(param interface{}, event *cfg.TriggerEvent) bool {
-	shipEffectParam, ok := param.(*ShipFireEffectEventParam)
-	if !ok {
-		return false
-	}
-
-	// TODO: Implement when ShipFireEffectEvent type is available
-	_ = shipEffectParam
-	return false
-}
-
-// onClipChangeTrigger checks clip change condition
-func onClipChangeTrigger(param interface{}, event *cfg.TriggerEvent) bool {
-	clipParam, ok := param.(*ClipCapacityChange)
-	if !ok {
-		return false
-	}
-
-	// TODO: Implement when ClipCapcityChangeEvent type is available
-	_ = clipParam
-	return false
-}
-
-// onClipReloadTrigger checks clip reload condition
-func onClipReloadTrigger(param interface{}, event *cfg.TriggerEvent) bool {
-	return true
-}
-
-// onShipSpeedUpTrigger checks ship speed up condition
-func onShipSpeedUpTrigger(param interface{}, event *cfg.TriggerEvent) bool {
-	return true
 }
 
 // onMtgIdAttackTrigger checks montage ID condition
