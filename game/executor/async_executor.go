@@ -8,9 +8,9 @@ import (
 
 var AsyncNetMsgExecutor *gopool.WorkerPool
 
-var AsyncDBExecutor *gopool.WorkerPool
+//var AsyncDBExecutor *gopool.WorkerPool
 
 func InitExecutorWithConf() {
 	AsyncNetMsgExecutor = gopool.StartNewWorkerPool(viper.GetInt("executor.net.workCount"), viper.GetInt("executor.net.queSize"))
-	AsyncDBExecutor = gopool.StartNewWorkerPool(viper.GetInt("executor.db.workCount"), viper.GetInt("executor.db.queSize"))
+	//AsyncDBExecutor = gopool.StartNewWorkerPool(viper.GetInt("executor.db.workCount"), viper.GetInt("executor.db.queSize"))
 }

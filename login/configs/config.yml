@@ -5,6 +5,10 @@ mongo:
   addr: localhost
   userName: # set via env MONGO_USER
   password: # set via env MONGO_PASSWORD
+executor:
+  db:
+    workCount: 2
+    queSize: 1024
 discover:
   url: [localhost:2379]
   watchServ: [gateway,game]

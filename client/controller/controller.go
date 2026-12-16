@@ -69,7 +69,7 @@ func StartConnection(count int) {
 
 		request := &protoGen.LoginRequest{
 			AccountId:  int64(i + 10011),
-			RoleId:     int64(i + 2000001),
+			RoleId:     int64(i + 3000001),
 			LoginToken: "abc",
 			GameTicket: 0,
 			ServerId:   0,

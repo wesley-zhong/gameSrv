@@ -24,7 +24,7 @@ type IModule interface {
 	InitFromDB() error
 	Destroy()
 	IsDirty() bool
-	SaveToDB() error
+	AsyncSaveToDB() error
 	OnDataLoaded() error
 	OnLogin()
 	OnDisconnect()
@@ -41,6 +41,13 @@ type IGameModule[DOType any] interface {
 type IModuleDAO[DOType any] interface {
 	FindOneById(id int64) (*DOType, error)
 	Save(id int64, obj *DOType) error
+	// ---- 批量写接口: 攒批后一次BulkWrite,详见orm.MongodbDAO ----
+	AsyncBulkUpsert(hashCode int64, id int64, obj *DOType) error
+	AsyncUpsertFields(hashCode int64, id int64, lastVer int64, fields map[string]any) error
+	AsyncDelete(hashCode int64, id int64) error
+	AsyncInsertIntoField(hashCode int64, id int64, fieldName string, objs []any) error
+	AsyncRemoveFromField(hashCode int64, id int64, fieldName, subFieldName string, objs []any) error
+	AsyncExecuteEvent(hashCode int64, task func()) error
 }
 
 // GameModule =================================  GameModule implement===========================
@@ -82,8 +89,8 @@ func (gm *GameModule[DOType]) IsDirty() bool {
 func (gm *GameModule[DOType]) Destroy() {
 }
 
-func (gm *GameModule[DOType]) SaveToDB() error {
-	err := gm.Dao.Save(gm.GetPid(), gm.ToDO())
+func (gm *GameModule[DOType]) AsyncSaveToDB() error {
+	err := gm.Dao.AsyncBulkUpsert(gm.GetPid(), gm.GetPid(), gm.ToDO())
 	if err != nil {
 		log.Errorf("SaveToDB failed, pid=%d err=%v", gm.GetPid(), err)
 		return err
@@ -163,10 +170,10 @@ func (mc *ModuleContainer) Destroy() {
 	}
 }
 
-func (mc *ModuleContainer) SaveDirtyDataToDB() {
+func (mc *ModuleContainer) AsynSaveDirtyDataToDB() {
 	for _, module := range mc.IModules {
 		if module != nil && module.IsDirty() {
-			if err := module.SaveToDB(); err != nil {
+			if err := module.AsyncSaveToDB(); err != nil {
 				log.Errorf("SaveDirtyDataToDB failed, pid=%d err=%v", mc.Pid, err)
 			}
 		}

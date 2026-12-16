@@ -71,7 +71,7 @@ func playerExecutorHash(pid int64) int64 {
 // SaveDataOnPlayerRouting 在玩家串行化worker上保存脏数据
 func (gp *GamePlayer) SaveDataOnPlayerRouting() {
 	gp.SubmitToPlayerExecutor(func() {
-		gp.ModuleContainer.SaveDirtyDataToDB()
+		gp.ModuleContainer.AsynSaveDirtyDataToDB()
 	})
 }
 

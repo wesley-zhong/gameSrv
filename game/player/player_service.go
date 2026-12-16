@@ -16,7 +16,7 @@ func OnPlayerLogin(pid int64, sid int64) *GamePlayer {
 
 	//another session is online with a different sid: flush its dirty data before replacing it
 	if existPlayer != nil {
-		existPlayer.ModuleContainer.SaveDirtyDataToDB()
+		existPlayer.ModuleContainer.AsynSaveDirtyDataToDB()
 	}
 
 	newPlayer := NewGamePlayer(pid, sid)
@@ -43,7 +43,7 @@ func SaveAllDirtyData() {
 	saved := 0
 	RoleOnlineMgr.Range(func(pid int64, gp *GamePlayer) bool {
 		if gp.ModuleContainer.HasDirtyData() {
-			gp.ModuleContainer.SaveDirtyDataToDB()
+			gp.ModuleContainer.AsynSaveDirtyDataToDB()
 			saved++
 		}
 		return true
@@ -72,7 +72,7 @@ func OnPlayerDisconnected(pid int64, sid int64) {
 	}
 
 	//flush dirty data before the player leaves memory
-	existPlayer.ModuleContainer.SaveDirtyDataToDB()
+	existPlayer.ModuleContainer.AsynSaveDirtyDataToDB()
 
 	existPlayer.DispatchEvent(gameevent.NewEvent[gameevent.GameEvent](existPlayer, gameevent.DisconnectEventID))
 	existPlayer.OnDisconnect()

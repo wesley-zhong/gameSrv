@@ -12,6 +12,9 @@ import (
 var mongoClient *mongo.Client
 
 func InitMongoDB(addr, userName, pwd string) error {
+	//db写worker池依赖viper配置,在此处(配置已读取)创建
+	InitDBWorkerPool()
+
 	mongoUrl := fmt.Sprintf("mongodb://%s", addr)
 
 	opts := options.Client().
@@ -46,6 +49,9 @@ func GetDBConnTable(dbName, tableName string) *mongo.Collection {
 }
 
 func CloseMongoDB() error {
+	//关服前先flush所有worker的批量写缓冲,避免丢失内存中的操作
+	FlushAllBuffers()
+
 	if mongoClient == nil {
 		return nil
 	}

@@ -46,7 +46,7 @@ func (playerService *PlayerServiceImpl) UpdateAccount(do *dos.AccountDO) {
 	}
 	do.Pid = 100001
 	//dal.AccountDAO.Save(dos.Id, dos)
-	dal.AccountDAO.AsynSave(do.Id, do)
+	dal.AccountDAO.AsyncSave(do.Id, do)
 }
 
 func createToken(*dos.AccountDO) {
