@@ -35,7 +35,9 @@ func ClientStart(handler EventHandler, opts ...gnet.Option) error {
 
 func ClientStop() {
 	if gClient != nil {
-		gClient.Stop()
+		if err := gClient.Stop(); err != nil {
+			log.Errorf("stop tcp client failed: %v", err)
+		}
 	}
 }
 

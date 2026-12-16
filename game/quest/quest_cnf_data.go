@@ -70,13 +70,9 @@ func findNextQuestStep(questStep *modules.Quest) *cfg.QuestQuestStepCnf {
 	return nil
 }
 
-func findQuestStepWithEvent(evId int32) []*cfg.QuestQuestStepCnf {
-	return questContentEventQuest[evId]
-}
-
 func findQuestWithAcceptEvent(gp scene.IGamePlayer, evId int32) []*cfg.QuestQuestCnf {
 	readyToAcceptQuestCnfList := acceptCondQuestMap[evId]
-	questModule := player.GetModule[modules.QuestModule](gp, modules.QUEUE_MODULE)
+	questModule := player.GetModule[modules.QuestModule](gp, modules.QUEST_MODULE)
 	readyToAcceptList := make([]*cfg.QuestQuestCnf, 4)
 	for _, readyToAccept := range readyToAcceptQuestCnfList {
 		quest := questModule.FindQuest(readyToAccept.Id)

@@ -13,10 +13,11 @@ import (
 const uuidEpoch = 122192928000000000
 
 var (
-	nodeID     [6]byte
+	nodeID    [6]byte
 	clockSeq  uint16
 	once      sync.Once
 	timeLast  uint64
+	guidMutex sync.Mutex
 )
 
 func initNode() {
@@ -51,6 +52,7 @@ func initClockSeq() {
 // The returned string is 32 hexadecimal characters.
 // UUID v1 combines timestamp + clock sequence + node ID (MAC address),
 // providing strong uniqueness guarantees in distributed systems.
+// Safe for concurrent use.
 func GenGUID() string {
 	once.Do(func() {
 		initNode()
@@ -60,18 +62,10 @@ func GenGUID() string {
 	now := time.Now().UnixNano() / 100 // convert to 100-nanosecond units
 	timestamp := uint64(now) + uuidEpoch
 
-	var timestampNow uint64
-	var clockSeqNow uint16
-
-	for {
-		timestampNow = atomicAddTime(timestamp)
-		if timestampNow != 0 {
-			break
-		}
-		time.Sleep(time.Microsecond)
-	}
-
-	clockSeqNow = clockSeq
+	guidMutex.Lock()
+	timestampNow := advanceTimestamp(timestamp)
+	clockSeqNow := clockSeq
+	guidMutex.Unlock()
 
 	uuid := make([]byte, 16)
 
@@ -101,7 +95,10 @@ func GenGUID() string {
 	return hex.EncodeToString(uuid)
 }
 
-func atomicAddTime(timestamp uint64) uint64 {
+// advanceTimestamp updates the shared timestamp state and must be called with guidMutex held.
+// If the clock did not move forward (or went backwards), the clock sequence is bumped
+// so the UUID still stays unique.
+func advanceTimestamp(timestamp uint64) uint64 {
 	if timestamp <= timeLast {
 		clockSeq++
 	}

@@ -79,18 +79,21 @@ func (dao *MongodbDAO[T]) Save(id int64, obj *T) error {
 
 	filter := bson.D{{Key: "_id", Value: id}}
 	result, err := dao.Collection.ReplaceOne(ctx, filter, obj, upsertOptions)
-
 	if err != nil {
 		return err
 	}
-	if result.ModifiedCount > 0 {
+	//upsert场景: 新插入文档时ModifiedCount为0但UpsertedCount为1
+	//文档内容完全相同时两者皆为0,也视为成功
+	if result.MatchedCount > 0 || result.UpsertedCount > 0 {
 		return nil
 	}
-	return errors.New("no document modified")
+	return errors.New("no document matched")
 }
 
 func (dao *MongodbDAO[T]) AsynSave(id int64, obj *T) error {
 	return workerPool.SubmitTask(id, func() {
-		dao.Save(id, obj)
+		if err := dao.Save(id, obj); err != nil {
+			log.Errorf("AsynSave failed, id=%d err=%v", id, err)
+		}
 	})
 }

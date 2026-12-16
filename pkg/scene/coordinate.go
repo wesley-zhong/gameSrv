@@ -1,5 +1,7 @@
 package scene
 
+import "fmt"
+
 // Coordinate 二维整数坐标
 type Coordinate struct {
 	X int32
@@ -27,5 +29,5 @@ func (c *Coordinate) Equals(other *Coordinate) bool {
 
 // String 返回字符串表示
 func (c *Coordinate) String() string {
-	return "Coordinate{" + "x=" + string(rune(c.X)) + ", y=" + string(rune(c.Y)) + "}"
+	return fmt.Sprintf("Coordinate{x=%d, y=%d}", c.X, c.Y)
 }

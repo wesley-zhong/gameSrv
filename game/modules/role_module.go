@@ -5,9 +5,6 @@ import (
 	"gameSrv/pkg/log"
 )
 
-type AvatarDO struct {
-	cnfId int32
-}
 type RoleDO struct {
 	Id   int64
 	Name string
@@ -27,7 +24,7 @@ func (roleModule *RoleModule) OnDataLoaded() error {
 }
 
 func (roleModule *RoleModule) OnLogin() {
-	log.Infof("itemModule OnLogin")
+	log.Infof("roleModule OnLogin")
 	if roleModule.DataDO == nil {
 		roleModule.DataDO = &RoleDO{
 			Id:   roleModule.GamePlayer.GetUid(),
@@ -37,7 +34,6 @@ func (roleModule *RoleModule) OnLogin() {
 		roleModule.HeroAvatars = make(map[int64]*actors.HeroAvatarActor)
 		roleModule.MarkDirty()
 	}
-	return
 }
 
 func (roleModule *RoleModule) AddAvatar(avatar *actors.HeroAvatarActor) {

@@ -28,7 +28,7 @@ type QuestModule struct {
 }
 
 func (questModule *QuestModule) ModuleId() ModuleTypeId {
-	return QUEUE_MODULE
+	return QUEST_MODULE
 }
 
 func (questModule *QuestModule) OnDataLoaded() error {
@@ -46,7 +46,6 @@ func (questModule *QuestModule) OnLogin() {
 		event.Dispatcher.Dispatch(gameevent.NewEvent[gameevent.GameEvent](questModule.GamePlayer, gameevent.QuestInitEventID))
 		questModule.MarkDirty()
 	}
-	return
 }
 
 func (questModule *QuestModule) AddQuest(questCnf *cfg.QuestQuestCnf) *Quest {

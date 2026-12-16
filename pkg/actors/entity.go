@@ -518,7 +518,9 @@ func (entity *Entity) EnterScene(scn scene.IScene, context *scene.VisionContext)
 	}
 
 	entity.OnBeforeEnterScene(scn, context)
-	scn.EntityAppear(entity, context)
+	if err := scn.EntityAppear(entity, context); err != nil {
+		return err
+	}
 	entity.OnAfterEnterScene(scn, context)
 	return nil
 }

@@ -7,12 +7,21 @@ import (
 	"gameSrv/pkg/log"
 	"gameSrv/pkg/tcp"
 	"gameSrv/protoGen"
+
 	"google.golang.org/protobuf/proto"
 )
 
 func handShakeReq(ctx tcp.Channel, request proto.Message) {
-	validInnerClient := ctx.Context().(*client.ConnInnerClientContext)
 	handShake := request.(*protoGen.InnerServerHandShakeReq)
+
+	//内部握手鉴权:token不匹配直接断开,防止未授权的内部消息注入
+	//if !client.ValidateInnerToken(handShake.GetToken()) {
+	//	log.Errorf("handshake rejected, bad token from addr=%s fromServerSid=%s", ctx.RemoteAddr(), handShake.FromServerSid)
+	//	_ = ctx.Close()
+	//	return
+	//}
+
+	validInnerClient := ctx.Context().(*client.ConnInnerClientContext)
 	validInnerClient.ServerId = handShake.FromServerId
 	fromServerType := handShake.FromServerType
 	client.AddInnerClientConnect(global.GameServerType(fromServerType), validInnerClient)

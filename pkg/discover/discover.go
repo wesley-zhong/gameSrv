@@ -94,36 +94,47 @@ func (s *ServiceDiscovery) watcher(prefix string) {
 
 func (s *ServiceDiscovery) SetServiceList(key, val string) {
 	s.lock.Lock()
-	defer s.lock.Unlock()
 
 	node := &Node{}
 	if err := json.Unmarshal([]byte(val), node); err != nil {
+		s.lock.Unlock()
 		log.Error(err)
 		return
 	}
 
 	existNode := s.serverList[key]
 	if existNode != nil && existNode.ChannelContext != nil {
+		s.lock.Unlock()
 		return
 	}
 
 	s.serverList[key] = node
 	log.Infof("discover service: id=%s name=%s", key, node.ServiceName)
+	s.lock.Unlock()
+
+	//notify outside the lock: callbacks may block on connect/retry
 	s.onChanged(node, mvccpb.PUT)
 }
 
 func (s *ServiceDiscovery) DelServiceList(key string) {
 	s.lock.Lock()
-	defer s.lock.Unlock()
 
 	node := s.serverList[key]
-	if node != nil && node.ChannelContext != nil && node.ChannelContext.Ctx != nil {
-		node.ChannelContext.Ctx.Close()
+	if node == nil {
+		s.lock.Unlock()
+		return
 	}
-
 	delete(s.serverList, key)
-	s.onChanged(node, mvccpb.DELETE)
+	if node.ChannelContext != nil && node.ChannelContext.Ctx != nil {
+		if err := node.ChannelContext.Ctx.Close(); err != nil {
+			log.Errorf("close inner client failed, serviceId=%s err=%v", key, err)
+		}
+	}
 	log.Infof("delete service: id=%s", key)
+	s.lock.Unlock()
+
+	//notify outside the lock: callbacks may block on connect/retry
+	s.onChanged(node, mvccpb.DELETE)
 }
 
 func (s *ServiceDiscovery) GetServices() []*Node {

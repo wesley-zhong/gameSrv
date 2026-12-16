@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"gameSrv/game/executor"
-	"gameSrv/gateway/player"
+	"gameSrv/game/player"
+
 	"gameSrv/pkg/client"
 	"gameSrv/pkg/log"
 	"gameSrv/pkg/tcp"
@@ -21,12 +22,6 @@ func (serverNetWork *ServerEventHandler) OnOpened(c tcp.Channel) (out []byte, ac
 	clientContext := client.NewInnerClientContext(c)
 	c.SetContext(clientContext)
 	log.Infof("new connect addr =%s  id=%d", clientContext.Ctx.RemoteAddr(), clientContext.Sid)
-	//test for worker pool
-	//workerPool := gopool.StartNewWorkerPool(2, 4)
-	//workerPool.SubmitTask(func() {
-	//	log.Infof("XXXXXXXXXXX  execute task come from remoteAddr=%s", clientContext.Ctx.RemoteAddr())
-	//})
-	log.Infof("pppppppppppppppp sid=%d", clientContext.Sid)
 	return nil, 0
 }
 
@@ -37,9 +32,9 @@ func (serverNetWork *ServerEventHandler) OnClosed(c tcp.Channel, err error) (act
 	case *client.ConnContext:
 		log.Infof("addr =%s not login", c.RemoteAddr())
 		return 1
-	case *player.Player:
-		player := c.Context().(*player.Player)
-		log.Infof("conn =%s  sid=%d pid=%d  closed", c.RemoteAddr(), player.Context.Sid, player.Pid)
+	case *player.GamePlayer:
+		player := c.Context().(*player.GamePlayer)
+		log.Infof("conn =%s  sid=%d pid=%d  closed", c.RemoteAddr(), player.Sid, player.Id)
 		return 1
 	case *client.ConnInnerClientContext:
 		log.Infof("addr =%s innerClient disconnected", c.RemoteAddr())
@@ -92,10 +87,10 @@ func (serverNetWork *ServerEventHandler) React(packet []byte, ctx tcp.Channel) (
 
 	// Direct unhandled messages to world server
 	if !tcp.HasMethod(msgId) {
-		log.Infof("msgId=%d direct to world server", msgId)
 		client.SendPckToRouterServer(packet)
 		return 0
 	}
+
 
 	var headerLen int16
 	if err := binary.Read(buf, binary.BigEndian, &headerLen); err != nil {
@@ -117,7 +112,6 @@ func (serverNetWork *ServerEventHandler) React(packet []byte, ctx tcp.Channel) (
 	}
 
 	playerId := innerMsg.GetId()
-	log.Infof("process msgId=%d playerId=%d", msgId, playerId)
 
 	hashCode := callPlayerMsgHashCode(msgId, playerId)
 	payload := packet[headerEnd:]
@@ -131,24 +125,28 @@ func dispatchMessage(msgId int16, playerId int64, ctx tcp.Channel, payload []byt
 	if pidMethod != nil {
 		body, err := pidMethod.Parse(payload)
 		if err != nil {
-			log.Errorf("unmarshal header failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
+			log.Errorf("unmarshal payload failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
 			return
 		}
-		executor.AsyncNetMsgExecutor.SubmitTask(hashCode, func() {
+		if err := executor.AsyncNetMsgExecutor.SubmitTask(hashCode, func() {
 			pidMethod.Execute(playerId, body)
-		})
+		}); err != nil {
+			log.Errorf("submit task failed: msgId=%d pid=%d err=%v", msgId, playerId, err)
+		}
 		return
 	}
 	channelMethod := tcp.GetMethodWithChannel(msgId)
 	if channelMethod != nil {
 		body, err := channelMethod.Parse(payload)
 		if err != nil {
-			log.Errorf("unmarshal header failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
+			log.Errorf("unmarshal payload failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
 			return
 		}
-		executor.AsyncNetMsgExecutor.SubmitTask(hashCode, func() {
+		if err := executor.AsyncNetMsgExecutor.SubmitTask(hashCode, func() {
 			channelMethod.Execute(ctx, body)
-		})
+		}); err != nil {
+			log.Errorf("submit task failed: msgId=%d err=%v", msgId, err)
+		}
 	}
 }
 

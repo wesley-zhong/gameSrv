@@ -30,6 +30,9 @@ var PlayerActivityServiceInstance = &PlayerActivityService{
 func (activityService *PlayerActivityService) Init() {
 	activityService.loadActivityFactory()
 
+	//注入活动开启/结束事件的分发函数,把事件投递到玩家串行化worker
+	ActivityManagerInstance.SetDispatchEventFunc(gpDispatchEvent)
+
 	event.Dispatcher.Register(gameevent.LoginEventID, activityService.playerLogin)
 	event.Dispatcher.Register(gameevent.ActivityStartEventID, activityService.activityStartCheck)
 	event.Dispatcher.Register(gameevent.PlayerFinishQuestEventID, activityService.finishQuestCheck)
@@ -422,7 +425,9 @@ func SendPlayerUnlockFunctionEvent(gp scene.IGamePlayer, functionIds []int32) {
 	gpDispatchEvent(gp, gameevent.NewPlayerUnlockFunctionEvent(gp, functionIds))
 }
 
-// gpDispatchEvent 分发事件
+// gpDispatchEvent 分发事件,投递到玩家串行化worker上执行,与消息处理/存盘同域
 func gpDispatchEvent(gp scene.IGamePlayer, ev event.Event) {
-	event.Dispatcher.Dispatch(ev)
+	gp.PostToPlayer(func() {
+		event.Dispatcher.Dispatch(ev)
+	})
 }

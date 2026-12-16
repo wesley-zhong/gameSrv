@@ -1,6 +1,7 @@
 package tcp
 
 import (
+	"context"
 	"fmt"
 	"gameSrv/pkg/log"
 	"time"
@@ -91,6 +92,14 @@ func (ts tcpServer) OnTick() (delay time.Duration, action gnet.Action) {
 }
 
 var gEventHandler EventHandler
+
+// Stop 停止tcp服务端(优雅停机时调用),通过向自身发信号触发 gnet 退出
+func ServerStop(port int32) {
+	err := gnet.Stop(context.Background(), fmt.Sprintf("tcp://:%d", port))
+	if err != nil {
+		log.Errorf("stop tcp server failed: %v", err)
+	}
+}
 
 func ServerStartWithDeCode(port int32, eventHandler EventHandler, codec ICodec) {
 	gEventHandler = eventHandler

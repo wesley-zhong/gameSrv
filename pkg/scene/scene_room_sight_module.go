@@ -117,12 +117,6 @@ func (s *SceneRoomSightModule) FindPossibleRegionSet(pos *math.Vector3) []IEntit
 	return result
 }
 
-// getRoomEntityList 获取房间里所有可见的实体
-func (s *SceneRoomSightModule) getRoomEntityList(act IEntity) []IEntity {
-	visitVisitor := NewVisitor(act)
-	s.VisitGridsInSight(act)
-	return visitVisitor.GetResultList()
-}
 
 // getRoomAvatarList 获取房间中玩家的实体
 func (s *SceneRoomSightModule) getRoomAvatarList() []IEntity {

@@ -36,7 +36,7 @@ func (abstract *AbstractActivityFactory) CheckReceive(gp scene.IGamePlayer, extr
 				return false
 			}
 		case cfg.ActivityConditionEnum_QUEST_FINISHED:
-			questModule := modules.GetModule[modules.QuestModule](gp, modules.QUEUE_MODULE)
+			questModule := modules.GetModule[modules.QuestModule](gp, modules.QUEST_MODULE)
 			if questModule == nil {
 				return false
 			}

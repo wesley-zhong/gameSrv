@@ -32,7 +32,8 @@ func finishContentInit() {
 func ProcessQuestContentByEvent(player scene.IGamePlayer, quest *modules.Quest, ev event.Event) ProRet {
 	processRet := NONE
 	questStepCnf := gamedata.Tables.TbQuestStep.Get(quest.Id)
-	if questStepCnf != nil {
+	if questStepCnf == nil {
+		log.Errorf("ProcessQuestContentByEvent quest step cnf not found, questId = %d", quest.Id)
 		return processRet
 	}
 
@@ -40,6 +41,7 @@ func ProcessQuestContentByEvent(player scene.IGamePlayer, quest *modules.Quest, 
 		processFuc := questProcess[int(content.Type)]
 		if processFuc == nil {
 			log.Errorf("finish type =%d not found process function", content.Type)
+			continue
 		}
 		processed := processFuc(player, quest, content, ev)
 		if processRet == NONE {
@@ -59,10 +61,9 @@ func findOrCreateQuestCndDataByType(quest *modules.Quest, contentType int32) *mo
 			return questData
 		}
 	}
-
 	newQuestData := &modules.ContentData{
 		ContType: contentType,
-		CurData:  make([]int64, 0),
+		CurData:  make([]int64, 1),
 	}
 
 	quest.ContentData = append(quest.ContentData, newQuestData)
@@ -94,18 +95,17 @@ func MainQuestFinishProcess(player scene.IGamePlayer, quest *modules.Quest, ques
 	return FINISH
 }
 
-// 杀死 触发(monster configId [lvl] count
+// 杀死怪物触发 (monster configId, count)
 func KillMonsterProcess(player scene.IGamePlayer, quest *modules.Quest, questContent *cfg.QuestContent, ev event.Event) ProRet {
-	KillMonster := ev.(*gameevent.KillMonsterEvent)
-	log.Infof("----- kill monster =%d", KillMonster.MonsterId)
-
-	log.Infof("MainQuestFinishProcess  main quest id=%d", KillMonster.MonsterId)
+	killMonster := ev.(*gameevent.KillMonsterEvent)
+	log.Infof("----- kill monster =%d", killMonster.MonsterId)
 	questDataByType := findOrCreateQuestCndDataByType(quest, questContent.Type)
-	if KillMonster.MonsterId != questContent.Param[0] {
+	//Param[0]=怪物配置id Param[1]=所需击杀数量
+	if killMonster.MonsterId != questContent.Param[0] {
 		return NONE
 	}
 	questDataByType.CurData[0]++
-	if questDataByType.CurData[0] < questContent.Param[0] {
+	if questDataByType.CurData[0] < questContent.Param[1] {
 		return CONTINUE
 	}
 	questDataByType.Finished = true
@@ -114,13 +114,13 @@ func KillMonsterProcess(player scene.IGamePlayer, quest *modules.Quest, questCon
 
 // 获取道具(config id, count) 触发
 func ObtainItemProcess(player scene.IGamePlayer, quest *modules.Quest, questContent *cfg.QuestContent, ev event.Event) ProRet {
-	ObtainItem := ev.(*gameevent.ObtainItemEvent)
+	obtainItem := ev.(*gameevent.ObtainItemEvent)
 
 	dataChange := NONE
 	questDataByType := findOrCreateQuestCndDataByType(quest, questContent.Type)
 	// do special check
 	targetItemId := questContent.Param[0]
-	if targetItemId == 0 || targetItemId == int64(ObtainItem.CnfId) {
+	if targetItemId == 0 || targetItemId == int64(obtainItem.CnfId) {
 		questDataByType.CurData[0]++
 		dataChange = CONTINUE
 		if questDataByType.CurData[0] >= questContent.Param[1] {
@@ -133,20 +133,24 @@ func ObtainItemProcess(player scene.IGamePlayer, quest *modules.Quest, questCont
 
 // finish check
 func checkQuestFinished(quest *modules.Quest, questStepCnf *cfg.QuestQuestStepCnf) bool {
-	ret := true
+	isAnd := questStepCnf.FinishCondComb == cfg.LogicType_AND
+	anyFinished := false
 	for _, cnd := range quest.ContentData {
-		ret = ret && cnd.Finished
-		// And logic
-		if questStepCnf.FinishCondComb == cfg.LogicType_AND {
-			if !ret {
+		if isAnd {
+			//AND逻辑: 任一条件未完成则整体未完成
+			if !cnd.Finished {
 				return false
 			}
 			continue
 		}
-		// Or logic
-		if ret {
-			return false
+		//OR逻辑: 任一条件完成则整体完成
+		if cnd.Finished {
+			anyFinished = true
+			break
 		}
 	}
-	return true
+	if isAnd {
+		return true
+	}
+	return anyFinished
 }

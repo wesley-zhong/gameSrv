@@ -167,7 +167,7 @@ func acceptParentQuest(gp scene.IGamePlayer, questId int64) {
 		log.Errorf("acceptParentQuest can't found parent quest: %d", questId)
 		return
 	}
-	questModule := modules.GetModule[modules.QuestModule](gp, modules.QUEUE_MODULE)
+	questModule := modules.GetModule[modules.QuestModule](gp, modules.QUEST_MODULE)
 	if questModule == nil {
 		return
 	}

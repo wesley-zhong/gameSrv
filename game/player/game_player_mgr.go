@@ -4,7 +4,7 @@ import (
 	"gameSrv/pkg/sync"
 )
 
-var RoleOlineMgr = NewRoleMgr()
+var RoleOnlineMgr = NewRoleMgr()
 
 type MgrWrap struct {
 	// 使用分段锁的并发安全map
@@ -36,6 +36,21 @@ func (roleMgr *MgrWrap) Size() int {
 func (roleMgr *MgrWrap) Remove(pid int64) *GamePlayer {
 	player, ok := roleMgr.players.LoadAndDelete(pid)
 	if !ok {
+		return nil
+	}
+	return player
+}
+
+// RemoveIfSame 仅当pid当前持有者是同一会话(sid相同)时才移除，防止旧会话的断线包踢掉新会话
+func (roleMgr *MgrWrap) RemoveIfSame(pid int64, sid int64) *GamePlayer {
+	player, ok := roleMgr.players.Load(pid)
+	if !ok {
+		return nil
+	}
+	if player.Sid != sid {
+		return nil
+	}
+	if !sync.CompareAndDelete(roleMgr.players, pid, player) {
 		return nil
 	}
 	return player

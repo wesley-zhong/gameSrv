@@ -81,7 +81,7 @@ func (collect *CollectActivity) HandleActivityEnd() {
 			continue
 		}
 
-		questModule := modules.GetModule[modules.QuestModule](collect.player, modules.QUEUE_MODULE)
+		questModule := modules.GetModule[modules.QuestModule](collect.player, modules.QUEST_MODULE)
 		if questModule == nil {
 			continue
 		}
@@ -114,7 +114,7 @@ func (collect *CollectActivity) HandleActivityEnd() {
 	collect.UpdateAndSave()
 
 	//取消删除所有任务
-	questModule := modules.GetModule[modules.QuestModule](collect.player, modules.QUEUE_MODULE)
+	questModule := modules.GetModule[modules.QuestModule](collect.player, modules.QUEST_MODULE)
 	if questModule != nil {
 		for _, collectCfg := range gamedata.Tables.TbActivityCollect.GetDataList() {
 			if collectCfg.ActivityId != collect.activityData.ActivityId {

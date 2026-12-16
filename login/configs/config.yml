@@ -3,8 +3,8 @@ service:
   name: login.V1
 mongo:
   addr: localhost
-  userName: admin
-  password: admin
+  userName: # set via env MONGO_USER
+  password: # set via env MONGO_PASSWORD
 discover:
   url: [localhost:2379]
   watchServ: [gateway,game]

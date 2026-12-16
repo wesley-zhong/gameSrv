@@ -168,6 +168,19 @@ func (m *SyncRWMap[K, V]) LoadAndDelete(key K) (V, bool) {
 	return value, ok
 }
 
+// CompareAndDelete 删除key对应的value，仅当当前值与old相等时才删除，返回是否删除成功
+// V 必须是可比较类型(指针、int、string等)
+func CompareAndDelete[K comparable, V comparable](m *SyncRWMap[K, V], key K, old V) bool {
+	shard := m.getShard(key)
+	shard.rwLock.Lock()
+	defer shard.rwLock.Unlock()
+	if shard.data[key] != old {
+		return false
+	}
+	delete(shard.data, key)
+	return true
+}
+
 // Delete 删除key对应的value
 func (m *SyncRWMap[K, V]) Delete(key K) {
 	shard := m.getShard(key)

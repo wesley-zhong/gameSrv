@@ -74,11 +74,22 @@ func Init(filePath string, logLevel zapcore.Level, isDebug bool) {
 
 // ---------------------- 高性能 API (已移除冗余 GID) ----------------------
 
+// ensureLogger 保证logger已初始化(未显式Init时使用默认的Nop logger),
+// 避免单元测试或工具场景下直接调用log函数触发nil指针panic
+func ensureLogger() {
+	if defaultLogger == nil {
+		defaultLogger = zap.NewNop()
+		sugar = defaultLogger.Sugar()
+	}
+}
+
 func Info(msg string, fields ...zap.Field) {
+	ensureLogger()
 	defaultLogger.Info(msg, fields...)
 }
 
 func Warn(msg string, fields ...zap.Field) {
+	ensureLogger()
 	defaultLogger.Warn(msg, fields...)
 }
 
@@ -87,24 +98,29 @@ func Error(err error, fields ...zap.Field) {
 		return
 	}
 	// 自动带上 error 详情，不重复带 gid
+	ensureLogger()
 	defaultLogger.Error(err.Error(), append(fields, zap.Error(err))...)
 }
 
 // ---------------------- Sugar 模式 ----------------------
 
 func Infof(template string, args ...interface{}) {
+	ensureLogger()
 	sugar.Infof(template, args...)
 }
 
 func Errorf(template string, args ...interface{}) {
+	ensureLogger()
 	sugar.Errorf(template, args...)
 }
 
 func Warnf(template string, args ...interface{}) {
+	ensureLogger()
 	sugar.Warnf(template, args...)
 }
 
 func Fatalf(template string, args ...interface{}) {
+	ensureLogger()
 	sugar.Fatalf(template, args...)
 }
 
@@ -112,6 +128,7 @@ func Fatalf(template string, args ...interface{}) {
 
 func Player(playerID uint64, msg string, fields ...zap.Field) {
 	// 仅带上业务相关的 pid
+	ensureLogger()
 	defaultLogger.Info(msg, append(fields, zap.Uint64("pid", playerID))...)
 }
 

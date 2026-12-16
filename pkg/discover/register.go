@@ -80,15 +80,9 @@ func (s *ServiceRegister) registerMeWithLease(node *Node, ttl int64) error {
 
 // ListenLeaseRespChan listen  and watch
 func (s *ServiceRegister) ListenLeaseRespChan() {
-	for {
-		select {
-		case _, ok := <-s.keepAliveChan:
-			if !ok {
-				log.Warnf("XXXXdiscover client lose connect")
-				return
-			}
-		}
+	for range s.keepAliveChan {
 	}
+	log.Warnf("discover client lost connection, lease keep-alive channel closed")
 }
 
 // Close

@@ -7,7 +7,7 @@ mongo:
   password: admin
 redis:
   addr: 172.18.90.101:6379
-  password:
+  password: # set via env REDIS_PASSWORD
 discover:
   url: [localhost:2379]
   watchServ: [router]
@@ -19,3 +19,15 @@ executor:
   db:
     workCount: 2
     queSize: 1024
+
+#内部服务器间握手密钥,各服务需配置一致
+inner:
+  token: "change-me-inner-token"
+
+#pprof调试端口,仅绑定localhost
+pprof:
+  addr: "localhost:6060"
+
+#内部HTTP RPC端口
+http:
+  port: 7788

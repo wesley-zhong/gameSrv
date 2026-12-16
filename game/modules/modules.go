@@ -12,8 +12,8 @@ type ModuleTypeId int32
 const (
 	ROLE_MODULE     ModuleTypeId = 0
 	ITEM_MODULE     ModuleTypeId = 1
-	QUEUE_MODULE    ModuleTypeId = 2
-	WORLE_MODULE    ModuleTypeId = 3
+	QUEST_MODULE    ModuleTypeId = 2
+	WORLD_MODULE    ModuleTypeId = 3
 	UNLOCK_MODULE   ModuleTypeId = 4
 	ACTIVITY_MODULE ModuleTypeId = 5
 	MAX_MODULE      ModuleTypeId = 6
@@ -37,10 +37,16 @@ type IGameModule[DOType any] interface {
 	SetGamePlayer(gp scene.IGamePlayer)
 }
 
+// IModuleDAO 模块数据访问接口,由orm.MongodbDAO实现;抽象为接口便于单元测试替换
+type IModuleDAO[DOType any] interface {
+	FindOneById(id int64) (*DOType, error)
+	Save(id int64, obj *DOType) error
+}
+
 // GameModule =================================  GameModule implement===========================
 type GameModule[DOType any] struct {
 	GamePlayer scene.IGamePlayer
-	Dao        *orm.MongodbDAO[DOType]
+	Dao        IModuleDAO[DOType]
 	DataDO     *DOType
 	isDirty    bool
 }
@@ -77,8 +83,14 @@ func (gm *GameModule[DOType]) Destroy() {
 }
 
 func (gm *GameModule[DOType]) SaveToDB() error {
+	err := gm.Dao.Save(gm.GetPid(), gm.ToDO())
+	if err != nil {
+		log.Errorf("SaveToDB failed, pid=%d err=%v", gm.GetPid(), err)
+		return err
+	}
+	//只在保存成功后清除脏标记,保存失败时保留以便下次重试
 	gm.isDirty = false
-	return gm.Dao.Save(gm.GetPid(), gm.ToDO())
+	return nil
 }
 func (gm *GameModule[DOType]) GetPid() int64 {
 	return gm.GamePlayer.GetUid()
@@ -124,25 +136,49 @@ func RegisterNewModule[DOType any](aresModule IGameModule[DOType], gamePlayer sc
 
 func (mc *ModuleContainer) InitModules() error {
 	for _, module := range mc.IModules {
-		module.InitFromDB()
+		if module == nil {
+			continue
+		}
+		if err := module.InitFromDB(); err != nil {
+			return err
+		}
 	}
 	// only for just now it maybe called on another thread
 	for _, module := range mc.IModules {
-		module.OnDataLoaded()
+		if module == nil {
+			continue
+		}
+		if err := module.OnDataLoaded(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func (mc *ModuleContainer) Destroy() {
 	for _, module := range mc.IModules {
-		module.Destroy()
+		if module != nil {
+			module.Destroy()
+		}
 	}
 }
 
 func (mc *ModuleContainer) SaveDirtyDataToDB() {
 	for _, module := range mc.IModules {
-		if module.IsDirty() {
-			module.SaveToDB()
+		if module != nil && module.IsDirty() {
+			if err := module.SaveToDB(); err != nil {
+				log.Errorf("SaveDirtyDataToDB failed, pid=%d err=%v", mc.Pid, err)
+			}
 		}
 	}
+}
+
+// HasDirtyData 是否有未落库的脏数据
+func (mc *ModuleContainer) HasDirtyData() bool {
+	for _, module := range mc.IModules {
+		if module != nil && module.IsDirty() {
+			return true
+		}
+	}
+	return false
 }

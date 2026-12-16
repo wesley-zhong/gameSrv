@@ -851,12 +851,12 @@ func (m *ActorBattleModule) CanChangeProp(prop, value int) bool {
 
 // GetElementTerminalStrength returns element terminal strength
 func (m *ActorBattleModule) GetElementTerminalStrength(prop int32) int {
-	return m.ElementTerminalStrength[int32(prop)]
+	return m.ElementTerminalStrength[prop]
 }
 
 // SetElementTerminalStrength sets element terminal strength
-func (m *ActorBattleModule) SetElementTerminalStrength(prop, value int) {
-	m.ElementTerminalStrength[int32(prop)] = value
+func (m *ActorBattleModule) SetElementTerminalStrength(prop int32, value int) {
+	m.ElementTerminalStrength[prop] = value
 }
 
 // GetAbnormalClosingCache returns the abnormal closing cache

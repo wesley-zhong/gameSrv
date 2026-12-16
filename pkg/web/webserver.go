@@ -26,7 +26,9 @@ func NewHttpServer() *Webapp {
 func (webApp *Webapp) WebAppStart(port int32) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.Default()
-	r.SetTrustedProxies([]string{"127.0.0.0"})
+	if err := r.SetTrustedProxies([]string{"127.0.0.1"}); err != nil {
+		log.Errorf("SetTrustedProxies failed: %v", err)
+	}
 	r.POST("/", func(c *gin.Context) {
 		//inner rpc
 		var rpcReq RpcReq
@@ -45,7 +47,10 @@ func (webApp *Webapp) WebAppStart(port int32) {
 
 		param := reflect.New(aresMethod.ParamsType)
 		realParam := param.Interface()
-		json.UnmarshalFromString(rpcReq.PayLoad, &realParam)
+		if err := json.UnmarshalFromString(rpcReq.PayLoad, &realParam); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		ret := aresMethod.Invoke(realParam)
 		c.JSON(200, ret[0].Elem().Interface())
 	})
@@ -90,5 +95,7 @@ func (webApp *Webapp) WebAppStart(port int32) {
 	})
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	log.Infof(" ####  start http server on %d", port)
-	r.Run(addr)
+	if err := r.Run(addr); err != nil {
+		log.Errorf("http server exited with error: %v", err)
+	}
 }

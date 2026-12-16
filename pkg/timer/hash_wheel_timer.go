@@ -1,6 +1,8 @@
 package timer
 
 import (
+	"gameSrv/pkg/log"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -99,7 +101,7 @@ func (sw *ShardedWheelTimer) tick() {
 	for curr != nil {
 		if curr.rounds <= 0 {
 			// 1. 执行任务 (使用 goroutine 异步执行，避免阻塞时间轮)
-			go curr.job()
+			go sw.runJob(curr.job)
 
 			// 2. 从链表中移除
 			next := curr.next
@@ -126,6 +128,16 @@ func (sw *ShardedWheelTimer) tick() {
 
 	// 移动指针
 	sw.currentSlot = (sw.currentSlot + 1) % sw.slotNum
+}
+
+// runJob 执行定时任务，带panic恢复，避免单个任务 panic 打崩进程
+func (sw *ShardedWheelTimer) runJob(job func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Errorf("timer wheel job panic recovered: err=%v, stack=%s", r, string(debug.Stack()))
+		}
+	}()
+	job()
 }
 
 // RemoveTask 移除指定 key 的任务

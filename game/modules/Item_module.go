@@ -30,5 +30,4 @@ func (itemModule *ItemModule) OnLogin() {
 		}
 		itemModule.MarkDirty()
 	}
-	return
 }

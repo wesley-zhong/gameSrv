@@ -3,10 +3,10 @@ package modules
 import "gameSrv/pkg/scene"
 
 // moduleGetter 由player包注入的模块获取函数,解决modules->player循环导入
-var moduleGetter func(gp scene.IGamePlayer, moduleId ModuleTypeId) any
+var moduleGetter func(gp scene.IGamePlayer, moduleId ModuleTypeId) IModule
 
 // SetModuleGetter 注入模块获取函数
-func SetModuleGetter(getter func(gp scene.IGamePlayer, moduleId ModuleTypeId) any) {
+func SetModuleGetter(getter func(gp scene.IGamePlayer, moduleId ModuleTypeId) IModule) {
 	moduleGetter = getter
 }
 
@@ -19,7 +19,7 @@ func GetModule[T any](gp scene.IGamePlayer, moduleId ModuleTypeId) *T {
 	if module == nil {
 		return nil
 	}
-	if target, ok := module.(*T); ok {
+	if target, ok := any(module).(*T); ok {
 		return target
 	}
 	return nil

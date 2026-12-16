@@ -641,6 +641,7 @@ type InnerServerHandShakeReq struct {
 	FromServerId   int64                  `protobuf:"varint,1,opt,name=fromServerId,proto3" json:"fromServerId,omitempty"`
 	FromServerSid  string                 `protobuf:"bytes,2,opt,name=from_server_sid,json=fromServerSid,proto3" json:"from_server_sid,omitempty"`
 	FromServerType int32                  `protobuf:"varint,3,opt,name=fromServerType,proto3" json:"fromServerType,omitempty"`
+	Token          string                 `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"` //内部鉴权token
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -694,6 +695,13 @@ func (x *InnerServerHandShakeReq) GetFromServerType() int32 {
 		return x.FromServerType
 	}
 	return 0
+}
+
+func (x *InnerServerHandShakeReq) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
 }
 
 type InnerServerHandShakeRes struct {
@@ -894,11 +902,12 @@ const file_ProtoInner_proto_rawDesc = "" +
 	"\x06roleId\x18\x01 \x01(\x03R\x06roleId\x12\x1c\n" +
 	"\tsessionId\x18\x02 \x01(\x03R\tsessionId\".\n" +
 	"\x14InnerLoginInitNotify\x12\x16\n" +
-	"\x06roleId\x18\x01 \x01(\x03R\x06roleId\"\x8d\x01\n" +
+	"\x06roleId\x18\x01 \x01(\x03R\x06roleId\"\xa3\x01\n" +
 	"\x17InnerServerHandShakeReq\x12\"\n" +
 	"\ffromServerId\x18\x01 \x01(\x03R\ffromServerId\x12&\n" +
 	"\x0ffrom_server_sid\x18\x02 \x01(\tR\rfromServerSid\x12&\n" +
-	"\x0efromServerType\x18\x03 \x01(\x05R\x0efromServerType\"\x8d\x01\n" +
+	"\x0efromServerType\x18\x03 \x01(\x05R\x0efromServerType\x12\x14\n" +
+	"\x05token\x18\x04 \x01(\tR\x05token\"\x8d\x01\n" +
 	"\x17InnerServerHandShakeRes\x12\"\n" +
 	"\ffromServerId\x18\x01 \x01(\x03R\ffromServerId\x12&\n" +
 	"\x0ffrom_server_sid\x18\x02 \x01(\tR\rfromServerSid\x12&\n" +

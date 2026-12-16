@@ -2,10 +2,11 @@ package player
 
 import (
 	"gameSrv/game/dal"
+	"gameSrv/game/executor"
 	"gameSrv/game/modules"
-	"gameSrv/pkg/actor_module"
 	"gameSrv/pkg/client"
 	"gameSrv/pkg/event"
+	"gameSrv/pkg/log"
 	"gameSrv/pkg/math"
 	"gameSrv/pkg/orm"
 	"gameSrv/pkg/scene"
@@ -18,7 +19,6 @@ type GamePlayer struct {
 	Id              int64
 	Sid             int64
 	ModuleContainer *modules.ModuleContainer
-	asyncActor      *actor_module.Actor
 }
 
 func NewGamePlayer(pid int64, sid int64) *GamePlayer {
@@ -26,7 +26,6 @@ func NewGamePlayer(pid int64, sid int64) *GamePlayer {
 		Id:              pid,
 		Sid:             sid,
 		ModuleContainer: modules.NewModuleContainer(pid),
-		asyncActor:      actor_module.NewActor(pid),
 	}
 	registerPlayerModules(&modules.RoleModule{}, player, dal.RoleDAO)
 	registerPlayerModules(&modules.ItemModule{}, player, dal.ItemDAO)
@@ -47,8 +46,31 @@ func (gp *GamePlayer) LoadDataFromDB() error {
 	return gp.ModuleContainer.InitModules()
 }
 
+// PostToPlayer 满足scene.IGamePlayer接口，外部（活动ticker等）通过它把任务投递到玩家串行化worker
+func (gp *GamePlayer) PostToPlayer(task func()) {
+	gp.SubmitToPlayerExecutor(task)
+}
+
+// SubmitToPlayerExecutor 把任务投递到该玩家所属的串行化worker（与网络消息同一executor），
+// 保证同一玩家的所有逻辑与存盘在同一goroutine上串行执行
+func (gp *GamePlayer) SubmitToPlayerExecutor(task func()) {
+	if executor.AsyncNetMsgExecutor == nil {
+		task()
+		return
+	}
+	if err := executor.AsyncNetMsgExecutor.SubmitTask(playerExecutorHash(gp.Id), task); err != nil {
+		log.Errorf("submit to player executor failed: pid=%d err=%v", gp.Id, err)
+	}
+}
+
+// playerExecutorHash 与network层callPlayerMsgHashCode保持一致，确保同玩家路由到同一worker
+func playerExecutorHash(pid int64) int64 {
+	return pid
+}
+
+// SaveDataOnPlayerRouting 在玩家串行化worker上保存脏数据
 func (gp *GamePlayer) SaveDataOnPlayerRouting() {
-	gp.asyncActor.Call(func() {
+	gp.SubmitToPlayerExecutor(func() {
 		gp.ModuleContainer.SaveDirtyDataToDB()
 	})
 }
@@ -68,7 +90,6 @@ func (gp *GamePlayer) OnDisconnect() {
 func (gp *GamePlayer) DispatchEvent(ev event.Event) {
 	event.Dispatcher.Dispatch(ev)
 }
-
 func GetModule[T any](gp scene.IGamePlayer, moduleId modules.ModuleTypeId) *T {
 	gamePlayer := gp.(*GamePlayer)
 	module := gamePlayer.ModuleContainer.IModules[moduleId]

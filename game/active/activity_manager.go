@@ -149,7 +149,7 @@ func (activityManager *ActivityManager) dispatchEventToOnlinePlayers(newAvailabl
 	activityManager.rwLock.RUnlock()
 
 	if dispatchEvent == nil {
-		log.Errorf("ActivityManager dispatchEvent is nil, forget SetDispatchEventFunc?")
+		log.Infof("[活动]-dispatchEvent未注入,跳过活动开启广播")
 		return
 	}
 
@@ -160,6 +160,7 @@ func (activityManager *ActivityManager) dispatchEventToOnlinePlayers(newAvailabl
 	gameevent.ForeachOnlinePlayer(func(gp scene.IGamePlayer) {
 		dispatchEvent(gp, gameevent.NewActivityStartEvent(gp, availableEventMap))
 	})
+	log.Infof("[活动]-活动开启事件已广播, count=%d", len(availableEventMap))
 }
 
 // checkActivityEnd 检查是否有活动过期
@@ -199,7 +200,7 @@ func (activityManager *ActivityManager) dispatchExpireEventToOnlinePlayers(expir
 	activityManager.rwLock.RUnlock()
 
 	if dispatchEvent == nil {
-		log.Errorf("ActivityManager dispatchEvent is nil, forget SetDispatchEventFunc?")
+		log.Infof("[活动]-dispatchEvent未注入,跳过活动结束广播")
 		return
 	}
 

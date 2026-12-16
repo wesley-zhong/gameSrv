@@ -55,7 +55,10 @@ func (s *SceneGridSightModule) createGridMgr(rangeType *VisionLevelEnum) {
 	if width <= 0 || width > UINT16_MAX {
 		log.Printf("invalid width: %d", width)
 	}
-	gridMgr.Init(int(length), int(width))
+	if err := gridMgr.Init(int(length), int(width)); err != nil {
+		log.Printf("grid mgr init failed: %v", err)
+		return
+	}
 	s.gridMgrs[rangeType.VisionLevelType] = gridMgr
 
 	log.Printf("GridMgr::init length: %d width: %d vision_level: %v", length, width, rangeType)
@@ -248,17 +251,9 @@ func (s *SceneGridSightModule) EntityChangePhasing(act IEntity, newPhasingId int
 				missEntities = append(missEntities, entity)
 			}
 		}
-	} else {
-		// TODO: 需要实现act.GetAoiViewMgr().GetViewingPlayers()方法
-		// missEntities = make([]IEntity, 0)
-		// for _, viewPlayer := range act.GetAoiViewMgr().GetViewingPlayers() {
-		// 	// 如果其他实体的新相位，是玩家实体的专属相位，则过滤该玩家实体
-		// 	if viewPlayer.GetAvatarTeam().GetPrivatePhasingId() == newPhasingId {
-		// 		continue
-		// 	}
-		// 	missEntities = append(missEntities, viewPlayer.GetAvatarTeam())
-		// }
 	}
+	// TODO: 非主角/eye_point实体分支待实现: act.GetAoiViewMgr().GetViewingPlayers()
+	// 需过滤掉新相位为玩家专属相位的玩家实体
 
 	return NewEntityMoveToRet(missEntities, meetEntities)
 }

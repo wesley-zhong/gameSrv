@@ -73,7 +73,7 @@ func dispatch(unlockCndId int32, event event.Event) {
 		return
 	}
 	cndConfigDatas := unlockCheckCndId2ConfigData[unlockCndId]
-	if cndConfigDatas == nil || len(cndConfigDatas) == 0 {
+	if len(cndConfigDatas) == 0 {
 		return
 	}
 
@@ -103,8 +103,5 @@ func checkCndValid(checkFunc CheckFunc, unlockData *cfg.SysCommonUnlock, event e
 			}
 		}
 	}
-	if logicAnd {
-		return true
-	}
-	return false
+	return logicAnd
 }

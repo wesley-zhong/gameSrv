@@ -103,7 +103,7 @@ func (clientNetwork *ClientEventHandler) React(packet []byte, ctx tcp.Channel) (
 
 	// Dispatch message to handlers
 	if !dispatchClientMessage(msgId, innerMsg.Id, ctx, payload) {
-		log.Errorf("message not handled: msgId=%d playerId=%d addr=%s", msgId, innerMsg.Id, ctx.RemoteAddr())
+		log.Infof("message not handled (forwarded by gateway): msgId=%d playerId=%d", msgId, innerMsg.Id)
 	}
 	return 0
 }

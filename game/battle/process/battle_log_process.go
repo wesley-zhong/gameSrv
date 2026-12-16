@@ -71,6 +71,7 @@ func (p *BattleLogProcess) OnBuffValueChange(caster, target, holder *Creature, b
 	if target == nil {
 		target = holder
 	}
+	_ = target // TODO: buff值变化事件尚未接入target逻辑
 
 	// Do buff effect
 	eventState := battleLogPush.EventState

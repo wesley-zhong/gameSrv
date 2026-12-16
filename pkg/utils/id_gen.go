@@ -48,7 +48,7 @@ func (p *SnowFlakeIdWorker) init(dataCenterId int64, workerId int64) {
 	p.sequenceMask = -1 ^ (-1 << p.sequenceBits)
 
 	if workerId > p.maxWorkerId || workerId < 0 {
-		panic(fmt.Errorf("Worker ID cannot be greater than %d or less than 0", p.maxWorkerId))
+		panic(fmt.Errorf("worker ID cannot be greater than %d or less than 0", p.maxWorkerId))
 	}
 	if dataCenterId > p.maxDataCenterId || dataCenterId < 0 {
 		panic(fmt.Errorf("DataCenter ID cannot be greater than %d or less than 0", p.maxDataCenterId))
@@ -66,7 +66,7 @@ func (p *SnowFlakeIdWorker) nextId() int64 {
 
 	timestamp := p.timeGen()
 	if timestamp < p.lastTimestamp {
-		panic(fmt.Errorf("Clock moved backwards. Refusing to generate id for %d milliseconds", p.lastTimestamp-timestamp))
+		panic(fmt.Errorf("clock moved backwards. Refusing to generate id for %d milliseconds", p.lastTimestamp-timestamp))
 	}
 
 	if p.lastTimestamp == timestamp {

@@ -9,7 +9,6 @@ import (
 	"gameSrv/protoGen"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -22,10 +21,21 @@ func genSid() int64 {
 
 var ICodec = &tcp.DefaultCodec{}
 
+// InnerToken 内部服务器间握手的共享密钥,由各服务main里从配置读取后设置
+var InnerToken string
+
 var (
 	innerClientLock sync.RWMutex
 	InnerClientMap  = make(map[global.GameServerType]*ConnInnerClientContext)
 )
+
+// ValidateInnerToken 校验握手请求携带的token。配置了InnerToken时必须匹配;未配置则放行(兼容旧配置)
+func ValidateInnerToken(token string) bool {
+	if InnerToken == "" {
+		return true
+	}
+	return token == InnerToken
+}
 
 func Connect(addr string) (tcp.Channel, error) {
 	context, err := tcp.Dial("tcp", addr)
@@ -42,12 +52,10 @@ func InnerClientConnect(serverType global.GameServerType, addr string, myServerT
 		return nil
 	}
 
-connect:
 	context, err := Connect(addr)
 	if err != nil {
-		log.Infof("----- connect failed. 3 s later  will  reconnect %v", err.Error())
-		time.Sleep(3 * time.Second)
-		goto connect
+		log.Infof("----- connect failed. addr=%s err=%v", addr, err.Error())
+		return nil
 	}
 
 	log.Infof("----- connect  success  %s ", addr)
@@ -61,6 +69,7 @@ connect:
 		FromServerId:   common.BuildServerUid(int(serverType), 35),
 		FromServerType: int32(myServerType),
 		FromServerSid:  global.SelfServiceId,
+		Token:          InnerToken,
 	}
 
 	header := &protoGen.InnerHead{

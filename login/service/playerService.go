@@ -14,7 +14,7 @@ type PlayerServiceImpl struct {
 }
 
 func (playerService *PlayerServiceImpl) FindPlayerAccount(account string) *dos.AccountDO {
-	result, err := dal.AccountDAO.FindOne(bson.D{{"account", account}})
+	result, err := dal.AccountDAO.FindOne(bson.D{{Key: "account", Value: account}})
 	if err != nil || result == nil {
 		return nil
 	}

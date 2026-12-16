@@ -21,7 +21,10 @@ type IGamePlayer interface {
 	GetExceedID() int64
 	GetCampType() int32
 
+	// SaveDataOnPlayerRouting 在玩家串行化worker上保存脏数据
 	SaveDataOnPlayerRouting()
+	// PostToPlayer 把任务投递到玩家的串行化执行域（与消息处理、存盘同域）
+	PostToPlayer(task func())
 	// SetCachePosRot 位置设置
 	SetCachePosRot(pos, rot *math.Vector3)
 

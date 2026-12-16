@@ -15,14 +15,21 @@ func InitEvents() {
 
 	//注入modules包需要的回调,解决循环导入
 	gameevent.SetOnlinePlayerForeach(foreachOnlinePlayer)
-	modules.SetModuleGetter(func(gp scene.IGamePlayer, moduleId modules.ModuleTypeId) any {
-		return GetModule[any](gp, moduleId)
+	gameevent.SetOnlinePlayerPostTo(func(gp scene.IGamePlayer, task func()) {
+		gp.PostToPlayer(task)
+	})
+	modules.SetModuleGetter(func(gp scene.IGamePlayer, moduleId modules.ModuleTypeId) modules.IModule {
+		gamePlayer, ok := gp.(*GamePlayer)
+		if !ok {
+			return nil
+		}
+		return gamePlayer.ModuleContainer.IModules[moduleId]
 	})
 }
 
 // foreachOnlinePlayer 遍历所有在线玩家
 func foreachOnlinePlayer(fn func(gp scene.IGamePlayer)) {
-	RoleOlineMgr.Range(func(pid int64, gp *GamePlayer) bool {
+	RoleOnlineMgr.Range(func(pid int64, gp *GamePlayer) bool {
 		fn(gp)
 		return true
 	})

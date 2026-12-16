@@ -11,17 +11,11 @@ import (
 	"gameSrv/pkg/log"
 )
 
-const (
-	IVALID        = 0
-	GOT_ITE       = 1
-	KILL_MONSTE   = 2
-	WIN_PVP_COUNT = 3
-)
-
 func Init() {
 	refactorQuestCnfData()
 	acceptConditionInit()
 	finishContentInit()
+	initQuestExeEventHandler()
 	event.Dispatcher.Register(gameevent.RoleLvlUpdateEventId, onRoleLevelUpdateEvent)
 	event.Dispatcher.Register(gameevent.KillMonsterEventID, onKillMonsterEvent)
 	event.Dispatcher.Register(gameevent.ObtainItemEventID, onObtainItemEvent)
@@ -53,10 +47,7 @@ func processQuestByEvent(gamePlayer scene.IGamePlayer, evId int32, ev event.Even
 		if processRet == NONE {
 			continue
 		}
-		// data updated  should broadcast to client
-		if processRet == CONTINUE {
-
-		}
+		//CONTINUE: 任务进度已更新,后续接入客户端同步后在此广播
 		// data updated  should broadcast to client
 		if processRet == FINISH {
 			finishQuest(gamePlayer, quest)
@@ -69,7 +60,7 @@ func acceptNewQuest(gamePlayer scene.IGamePlayer, questCnf *cfg.QuestQuestCnf) {
 	if questCnf == nil {
 		return
 	}
-	questModule := player.GetModule[modules.QuestModule](gamePlayer, modules.QUEUE_MODULE)
+	questModule := player.GetModule[modules.QuestModule](gamePlayer, modules.QUEST_MODULE)
 	questModule.AddQuest(questCnf)
 	if len(questCnf.ChildQuestList) == 0 {
 		log.Warnf("questId =%d not found quest step", questCnf.Id)
@@ -80,15 +71,15 @@ func acceptNewQuest(gamePlayer scene.IGamePlayer, questCnf *cfg.QuestQuestCnf) {
 	acceptNewQuestStep(gamePlayer, questStep)
 }
 func acceptNewQuestStep(gamePlayer scene.IGamePlayer, questStep *cfg.QuestQuestStepCnf) {
-	questModule := player.GetModule[modules.QuestModule](gamePlayer, modules.QUEUE_MODULE)
+	questModule := player.GetModule[modules.QuestModule](gamePlayer, modules.QUEST_MODULE)
 	questModule.AddQuestStep(questStep)
 	exeQuestBeginEvent(gamePlayer, questStep)
 }
 
 func finishQuest(gamePlayer scene.IGamePlayer, quest *modules.Quest) {
 	questStepCnf := findQuestStepCnf(quest.Id)
-	if questStepCnf != nil {
-		log.Errorf("quest step cnf is %v", questStepCnf)
+	if questStepCnf == nil {
+		log.Errorf("finishQuest quest step cnf not found, questId = %d", quest.Id)
 		return
 	}
 	if questStepCnf.FinishParent {
@@ -107,7 +98,7 @@ func getAcceptedQuestByEventId(gp scene.IGamePlayer, evId int32) []*cfg.QuestQue
 	return findQuestWithAcceptEvent(gp, evId)
 }
 func getOwnQuestStepByEventId(gp scene.IGamePlayer, evId int32) []*modules.Quest {
-	questModule := player.GetModule[modules.QuestModule](gp, modules.QUEUE_MODULE)
+	questModule := player.GetModule[modules.QuestModule](gp, modules.QUEST_MODULE)
 	return questModule.FindQuestByEventId(evId)
 }
 

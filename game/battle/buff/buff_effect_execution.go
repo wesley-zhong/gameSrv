@@ -163,7 +163,7 @@ func RevertBuffAllEffectsWithLayer(buff *FYBuff, removeLayer int) bool {
 			if gamedata.Tables == nil || gamedata.Tables.TbBuffEffect == nil {
 				continue
 			}
-			buffEffect := gamedata.Tables.TbBuffEffect.Get(int32(effectId))
+			buffEffect := gamedata.Tables.TbBuffEffect.Get(effectId)
 			if buffEffect == nil || buffEffect.EffectID == 0 {
 				continue
 			}
@@ -491,7 +491,7 @@ func buffEffectOptModAvatarStatus(
 		return false
 	}
 
-	state := int32(effectOpt.Status)
+	state := effectOpt.Status
 	opt := effectOpt.Opt
 
 	if target.ActorBattleModule == nil {
@@ -531,7 +531,7 @@ func buffEffectOptModAvatarStatusRevert(
 		return false
 	}
 
-	state := int32(effectOpt.Status)
+	state := effectOpt.Status
 	opt := effectOpt.Opt
 
 	if target.ActorBattleModule == nil {

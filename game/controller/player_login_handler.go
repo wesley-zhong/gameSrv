@@ -11,7 +11,7 @@ import (
 
 func innerPlayerLogin(pid int64, request proto.Message) {
 	loginRequest := request.(*protoGen.InnerLoginRequest)
-	log.Infof("innerPlayerLogin login pid = %d pid = %d", loginRequest.RoleId, pid)
+	log.Infof("innerPlayerLogin login pid = %d sid = %d", loginRequest.RoleId, loginRequest.Sid)
 	innerLoginReq := &protoGen.InnerLoginRequest{
 		Sid:    loginRequest.Sid,
 		RoleId: loginRequest.RoleId,
@@ -23,7 +23,7 @@ func innerPlayerLogin(pid int64, request proto.Message) {
 func loginResponseFromWorldServer(pid int64, request proto.Message) {
 	innerLoginResponse := request.(*protoGen.InnerLoginResponse)
 	log.Infof("------loginResponseFromWorldServer   response=%s", innerLoginResponse)
-	player := player.RoleOlineMgr.GetPlayerById(pid)
+	player := player.RoleOnlineMgr.GetPlayerById(pid)
 	if player == nil {
 		log.Infof(" role id = %d not found or have disconnected", pid)
 		return

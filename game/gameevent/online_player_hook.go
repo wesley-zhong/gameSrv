@@ -17,3 +17,20 @@ func ForeachOnlinePlayer(fn func(gp scene.IGamePlayer)) {
 	}
 	onlinePlayerForeach(fn)
 }
+
+// onlinePlayerPostTo 由player包注入的“投递到玩家串行化worker”函数
+var onlinePlayerPostTo func(gp scene.IGamePlayer, task func())
+
+// SetOnlinePlayerPostTo 注入投递函数
+func SetOnlinePlayerPostTo(fn func(gp scene.IGamePlayer, task func())) {
+	onlinePlayerPostTo = fn
+}
+
+// PostToOnlinePlayer 把任务投递到玩家串行化worker
+func PostToOnlinePlayer(gp scene.IGamePlayer, task func()) {
+	if onlinePlayerPostTo == nil {
+		task()
+		return
+	}
+	onlinePlayerPostTo(gp, task)
+}

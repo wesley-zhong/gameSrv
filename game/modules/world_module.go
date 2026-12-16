@@ -16,7 +16,7 @@ type WorldModule struct {
 }
 
 func (worldModule *WorldModule) ModuleId() ModuleTypeId {
-	return WORLE_MODULE
+	return WORLD_MODULE
 }
 
 func (worldModule *WorldModule) OnDataLoaded() error {
@@ -32,7 +32,6 @@ func (worldModule *WorldModule) OnLogin() {
 		}
 		worldModule.MarkDirty()
 	}
-	return
 }
 
 func (worldModule *WorldModule) OnLogout() {
