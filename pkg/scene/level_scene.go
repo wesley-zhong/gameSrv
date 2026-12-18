@@ -42,6 +42,9 @@ func NewLevelScene(gamePlayer IGamePlayer, sceneCnfId int32) *LevelScene {
 	levelScene.PlayerViewMgrMap = make(map[int64]*PlayerViewMgr)
 	levelScene.PlayerPreEnterInfoMap = make(map[int64]*ScenePlayerPreSlotInfo)
 	levelScene.EntityMap = make(map[int64]IEntity)
+	levelScene.deadClearEntityMap = make(map[int64]int64)
+	levelScene.deadEntityActMap = make(map[int64]IEntity)
+	levelScene.entityViewersMap = make(map[int64]map[int64]struct{})
 	levelScene.PhasingDataMap = make(map[int64]IScenePhasingData)
 
 	// 创建网格视野模块
@@ -79,6 +82,9 @@ func (s *LevelScene) Cleanup() {
 
 	// 清理所有实体
 	s.EntityMap = make(map[int64]IEntity)
+	s.deadClearEntityMap = make(map[int64]int64)
+	s.deadEntityActMap = make(map[int64]IEntity)
+	s.entityViewersMap = make(map[int64]map[int64]struct{})
 
 	// 清理所有相位数据
 	s.PhasingDataMap = make(map[int64]IScenePhasingData)

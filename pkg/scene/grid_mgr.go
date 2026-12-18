@@ -38,6 +38,11 @@ func (g *GridMgr) Init(length, width int) error {
 // PlaceEntity 放置实体
 func (g *GridMgr) PlaceEntity(actor IEntity, gridX, gridY int) {
 	grid := g.GetGrid(gridX, gridY)
+	if grid == nil {
+		log.Printf("placeEntity getGrid doesn't exist! gridX = %d, gridY = %d, grid_mgr = %v",
+			gridX, gridY, g)
+		return
+	}
 	grid.AddEntity(actor)
 }
 
@@ -51,7 +56,10 @@ func (g *GridMgr) PlaceRegionEntity(region IEntity, coords []*Coordinate) {
 			continue
 		}
 		grid.AddRegion(region)
-		region.SetGrid(grid)
+		// region跨多格时只记录第一个格子(与Java侧一致),避免GetGrid返回不确定的格子
+		if region.GetGrid() == nil {
+			region.SetGrid(grid)
+		}
 	}
 
 	// 添加范围内的avatarTeam到region内
@@ -264,6 +272,10 @@ func maxInt(a, b int) int {
 
 // String 返回字符串表示
 func (g *GridMgr) String() string {
+	sceneStr := "<nil>"
+	if g.scene != nil {
+		sceneStr = g.scene.String()
+	}
 	return fmt.Sprintf("[scene_id:%s,range_type:%s,length:%d,width:%d,sightRadius:%d]",
-		g.scene.String(), g.rangeType.String(), g.length, g.width, g.rangeType.GetSightRadius())
+		sceneStr, g.rangeType.String(), g.length, g.width, g.rangeType.GetSightRadius())
 }

@@ -4,16 +4,6 @@ import (
 	"gameSrv/pkg/math"
 )
 
-// CheckRegionType 区域检查类型
-type CheckRegionType int
-
-const (
-	CheckRegionTypeNone  CheckRegionType = iota
-	CheckRegionTypeMove  CheckRegionType = iota
-	CheckRegionTypeBorn  CheckRegionType = iota
-	CheckRegionTypeLeave CheckRegionType = iota
-)
-
 // ScenePlayerPreSlotInfo 场景玩家预进入信息
 type ScenePlayerPreSlotInfo struct {
 	UID          int64

@@ -24,11 +24,19 @@ func InitRedis(addr, password string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	_, err := Rdb.Ping(ctx).Result()
-	return err
+	if _, err := Rdb.Ping(ctx).Result(); err != nil {
+		return err
+	}
+
+	//回放上次进程异常退出时落盘的失败写操作
+	replayRedisWAL()
+	return nil
 }
 
 func CloseRedis() error {
+	//关服前先flush所有worker的批量写缓冲(mongo+redis),避免丢失内存中的操作
+	FlushAllBuffers()
+
 	if Rdb == nil {
 		return nil
 	}

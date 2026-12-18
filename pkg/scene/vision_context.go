@@ -1,17 +1,19 @@
 package scene
 
 // VisionType 视野类型
+// 注意: 数值与protoGen.VisionType不一定相同,发协议时必须经visionTypeToProto转换
 type VisionType int32
 
 const (
 	VisionTypeNone          VisionType = 0
-	VisionTypeMeet          VisionType = 1
-	VisionTypeReborn        VisionType = 2
-	VisionTypeMiss          VisionType = 3
-	VisionTypeDie           VisionType = 4
-	VisionTypeReplace       VisionType = 5
-	VisionTypeReplaceServer VisionType = 6
-	VisionTypePickup        VisionType = 7
+	VisionTypeMeet          VisionType = 1 // 出现(进入视野)
+	VisionTypeReborn        VisionType = 2 // 重生(死后复活)
+	VisionTypeMiss          VisionType = 3 // 消失(离开视野)
+	VisionTypeDie           VisionType = 4 // 死亡
+	VisionTypeReplace       VisionType = 5 // 主动更换
+	VisionTypeReplaceServer VisionType = 6 // 服务器主动换人
+	VisionTypePickup        VisionType = 7 // 拾取
+	VisionTypeBorn          VisionType = 8 // 出生(entityAppear的默认情况,与Reborn语义不同)
 )
 
 // VisionContext 视野上下文

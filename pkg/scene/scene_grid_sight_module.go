@@ -75,10 +75,14 @@ func (s *SceneGridSightModule) getGridMgr(rangeType *VisionLevelEnum) *GridMgr {
 
 // PlaceEntity entity进入场景
 func (s *SceneGridSightModule) PlaceEntity(act IEntity) []IEntity {
-	// 如果场景为null,或者非本场景,则Actor的场景管理有问题
+	// 如果场景为null,或者非本场景,则Actor的场景管理有问题;仅记录日志,不中断流程
 	if act.GetScene() == nil || act.GetScene() != s.GetScene() {
+		actorScene := "<nil>"
+		if act.GetScene() != nil {
+			actorScene = act.GetScene().String()
+		}
 		log.Printf("actor scene is null or not same scene, actorScene = %s actorType = %d this.Scene = %s",
-			act.GetScene().String(), act.GetActorType(), s.GetScene().String())
+			actorScene, act.GetActorType(), s.GetScene().String())
 	}
 
 	rangeType := act.GetVisionLevelEnum()
@@ -180,8 +184,8 @@ func (s *SceneGridSightModule) EntityMoveTo(act IEntity, destPos *math.Vector3) 
 		// 查询视野差集
 		s.visitDiffGrids(act.GetLocation().GetPosition(), destPos, missVisitor, meetVisitor)
 	} else {
-		// 如果未移动格子,表示视野无需更新,直接return
-		if isMoveGrid {
+		//如果未移动格子,表示视野无需更新,直接return
+		if !isMoveGrid {
 			return nil
 		}
 		// 其他实体只关注玩家控制角色
@@ -193,7 +197,6 @@ func (s *SceneGridSightModule) EntityMoveTo(act IEntity, destPos *math.Vector3) 
 		})
 	}
 
-	_ = isMoveGrid // 避免未使用变量警告
 	return NewEntityMoveToRet(missVisitor.GetResultList(), meetVisitor.GetResultList())
 }
 
@@ -267,7 +270,7 @@ func (s *SceneGridSightModule) VisitGridsInSight(act IEntity, visitor IVisitor) 
 		// 非主角或eye_point的实体，只需要查找周围的player_eye_entity即可
 		if act.GetActorType() != cfg.ActorType_EActorType_Avatar &&
 			act.GetActorType() != cfg.ActorType_EActorType_EYE_POINT {
-			s.visitPlayerEyeEntityDirectly(act)
+			s.visitPlayerEyeEntityDirectly(act, visitor)
 			return
 		}
 		// 主角或eye_point的实体，走通用的流程
@@ -284,7 +287,7 @@ func (s *SceneGridSightModule) VisitGridsInSight(act IEntity, visitor IVisitor) 
 	case VisitorTypeAvatarVisitor:
 		// 查找周围的角色实体，用直接的方式
 		s.visitPhasingPlayer(act, func(plr IGamePlayer) {
-			s.visitAvatarDirectly(plr, act)
+			s.visitAvatarDirectly(plr, act, visitor)
 		})
 
 	default:
@@ -369,8 +372,8 @@ func (s *SceneGridSightModule) visitPhasingPlayer(act IEntity, consumer func(IGa
 	}
 }
 
-// visitPlayerEyeEntityDirectly 直接查找周围的player_eye_entity
-func (s *SceneGridSightModule) visitPlayerEyeEntityDirectly(act IEntity) {
+// visitPlayerEyeEntityDirectly 直接查找周围的player_eye_entity,并把结果交给visitor
+func (s *SceneGridSightModule) visitPlayerEyeEntityDirectly(act IEntity, visitor IVisitor) {
 	// 非主角或eye_point的实体，只需要查找周围的player_eye_entity即可
 	// 通过遍历场景中的玩家，查找其avatarTeam是否在实体的视野范围内
 	s.visitPhasingPlayer(act, func(plr IGamePlayer) {
@@ -394,15 +397,14 @@ func (s *SceneGridSightModule) visitPlayerEyeEntityDirectly(act IEntity) {
 		}
 
 		if s.isInSightRange(rangeType, oldGrid.GetGridX(), oldGrid.GetGridY(), avatarGridX, avatarGridY) {
-			// avatarTeam在视野范围内，需要通知（这里TODO需要后续实现）
-			_ = act
-			_ = avatarTeam
+			// avatarTeam在视野范围内,加入访问结果
+			visitor.VisitEntity(avatarTeam)
 		}
 	})
 }
 
-// visitAvatarDirectly 直接访问AvatarTeam(不通过格子)
-func (s *SceneGridSightModule) visitAvatarDirectly(player IGamePlayer, act IEntity) {
+// visitAvatarDirectly 直接访问AvatarTeam(不通过格子),并把结果交给visitor
+func (s *SceneGridSightModule) visitAvatarDirectly(player IGamePlayer, act IEntity, visitor IVisitor) {
 	// 如果entity处于更高的视野，直接通过视野距离获取avatar
 	rangeType := act.GetVisionLevelEnum()
 	if rangeType == nil {
@@ -422,9 +424,7 @@ func (s *SceneGridSightModule) visitAvatarDirectly(player IGamePlayer, act IEnti
 	}
 
 	if s.isInSightRange(rangeType, oldGrid.GetGridX(), oldGrid.GetGridY(), avatarGridX, avatarGridY) {
-		// TODO: s.notifyAvatarInView(act, avatarTeam)
-		_ = act
-		_ = avatarTeam
+		visitor.VisitEntity(avatarTeam)
 	}
 }
 
@@ -490,21 +490,5 @@ func absInt32(x int32) int32 {
 	return x
 }
 
-// PosToGridX 将位置X转换为格子X
-func (s *SceneGridSightModule) PosToGridX(rangeType *VisionLevelEnum, x int32) int32 {
-	gridWidth := rangeType.GridWidth
-	return x / gridWidth
-}
-
-// PosToGridY 将位置Y转换为格子Y
-func (s *SceneGridSightModule) PosToGridY(rangeType *VisionLevelEnum, y int32) int32 {
-	gridWidth := rangeType.GridWidth
-	return y / gridWidth
-}
-
-// IsSameGrid 判断是否是同一个格子
-func (s *SceneGridSightModule) IsSameGrid(rangeType *VisionLevelEnum, x1, y1, x2, y2 int32) bool {
-	_ = rangeType // 避免未使用参数警告
-	return s.PosToGridX(rangeType, x1) == s.PosToGridX(rangeType, x2) &&
-		s.PosToGridY(rangeType, y1) == s.PosToGridY(rangeType, y2)
-}
+// 注: PosToGridX/PosToGridY/IsSameGrid/PosToCoordinate/CoordinateToPos 均继承基类
+// SceneSightModule 的实现(坐标减去BeginPos再换算格子),此处不再覆写,避免两套坐标系不一致

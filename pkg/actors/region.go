@@ -151,35 +151,11 @@ func (r *Region) isInPolygon(pos *math.Vector3) bool {
 
 // AddEntity 添加实体到区域
 func (r *Region) AddEntity(entity scene.IEntity, triggerEvt bool) {
-	// 支持两种类型：IEntity 和 *actors.Entity（为了向后兼容）
-	var entityId int64
-
-	switch e := entity.(type) {
-	case scene.IEntity:
-		entityId = e.GetEntityId()
-		// TODO: 触发实体进入区域事件
-		// e.OnEnterRegion(r)
-	case *Entity:
-		entityId = e.EntityID
-	default:
-		return
-	}
-
-	if _, exists := r.entitiesInRegion[entityId]; exists {
-		return // 已经在区域内，不需要重复添加
-	}
-
-	r.entitiesInRegion[entityId] = entity
-
-	if triggerEvt && r.TriggerEnter {
-		// TODO: 触发实体进入区域事件
-		log.Printf("[Region] entity %d entered region %d", entityId, r.EntityID)
-	}
 	if entity == nil {
 		return
 	}
+	entityId := entity.GetEntityId()
 
-	entityId = entity.GetEntityId()
 	if _, exists := r.entitiesInRegion[entityId]; exists {
 		return // 已经在区域内，不需要重复添加
 	}

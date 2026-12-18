@@ -66,9 +66,15 @@ func (cache *bulkCache) add(collection *mongo.Collection, model mongo.WriteModel
 func (cache *bulkCache) flush() {
 	for collection, models := range cache.caches {
 		if err := bulkWriteWithRetry(collection, models); err != nil {
-			//重试耗尽仍失败: 本批数据丢弃,仅记录日志(与Java侧一致,不做失败队列持久化)
-			//如需强持久性保证,业务侧应对关键数据使用同步Save
-			log.Errorf("bulk flush give up, count=%d err=%v", len(models), err)
+			//重试耗尽仍失败: 落盘到WAL等待下次启动重放,避免数据直接丢失
+			log.Errorf("bulk flush give up, persist to wal, count=%d err=%v", len(models), err)
+			if collection != nil {
+				dbName, collName := "", collectionName(collection)
+				if collection.Database() != nil {
+					dbName = collection.Database().Name()
+				}
+				persistMongoBatch(dbName, collName, models)
+			}
 		}
 	}
 	clear(cache.caches)
@@ -182,7 +188,7 @@ func checkBulkWriteResult(collection *mongo.Collection, models []mongo.WriteMode
 // 由InitDBWorkerPool在配置读取后创建
 var workerCaches []*bulkCache
 
-// InitDBWorkerPool 创建db写worker池及配套的批量缓冲区,并启动flush检查协程
+// InitDBWorkerPool 创建db写worker池及配套的批量缓冲区(mongo+redis),并启动flush检查协程
 // 必须在viper.ReadInConfig之后调用(包级变量初始化早于配置读取,直接读viper只会得到零值);
 // 由InitMongoDB内部调用,业务侧无需单独调用
 func InitDBWorkerPool() {
@@ -190,6 +196,7 @@ func InitDBWorkerPool() {
 	queSize := viperGetInt("executor.db.queSize", defaultDbQueSize)
 	workerPool = gopool.StartNewWorkerPool(dbWorkerCount, queSize)
 	workerCaches = newWorkerCaches(dbWorkerCount)
+	redisWorkerCaches = newRedisWorkerCaches(dbWorkerCount)
 	StartFlushChecker()
 }
 
@@ -214,7 +221,7 @@ var errDBWorkerPoolNotInit = errors.New("mongodb db worker pool not init, call I
 
 // dbPoolReady db worker池是否已初始化
 func dbPoolReady() bool {
-	return workerPool != nil && len(workerCaches) == dbWorkerCount
+	return workerPool != nil && len(workerCaches) == dbWorkerCount && len(redisWorkerCaches) == dbWorkerCount
 }
 
 // submitBulkTask 提交批量写任务到hashCode对应的db worker:
@@ -236,7 +243,7 @@ func workerBulkCache(hashCode int64) *bulkCache {
 }
 
 // StartFlushChecker 启动后台flush检查协程(进程生命周期内只需调用一次):
-// 每flushCheckInterval检查一遍所有worker缓冲,超时的提交到owner worker上flush
+// 每flushCheckInterval检查一遍所有worker缓冲(mongo+redis),超时的提交到owner worker上flush
 // 后台协程只读取原子量firstAddNano判断是否超时,真正的flush仍投递回owner worker执行,
 // 以保持与该worker上其他写操作的串行顺序
 func StartFlushChecker() {
@@ -245,21 +252,27 @@ func StartFlushChecker() {
 		defer ticker.Stop()
 		for range ticker.C {
 			for i := 0; i < dbWorkerCount; i++ {
-				if !workerCaches[i].stale() {
-					continue
+				workerIndex := i
+				if workerCaches[i].stale() {
+					mongoCache := workerCaches[i]
+					_ = workerPool.SubmitBatchTask(int64(workerIndex), func(endOfBatch bool) {
+						_ = endOfBatch
+						mongoCache.flushIfStale()
+					})
 				}
-				//提交到owner worker上执行,保持写操作串行
-				cache, workerIndex := workerCaches[i], i
-				_ = workerPool.SubmitBatchTask(int64(workerIndex), func(endOfBatch bool) {
-					_ = endOfBatch
-					cache.flushIfStale()
-				})
+				if redisWorkerCaches[i].stale() {
+					redisCache := redisWorkerCaches[i]
+					_ = workerPool.SubmitBatchTask(int64(workerIndex), func(endOfBatch bool) {
+						_ = endOfBatch
+						redisCache.flushIfStale()
+					})
+				}
 			}
 		}
 	}()
 }
 
-// FlushAllBuffers 关服前调用: 等待所有worker排空队列后,flush全部剩余缓冲
+// FlushAllBuffers 关服前调用: 等待所有worker排空队列后,flush全部剩余缓冲(mongo+redis)
 // 保证优雅关服时不丢失内存中的批量写操作
 // 每个worker的flush任务排在队列末尾,因此执行时该worker上先前排队的写操作都已完成入缓冲
 func FlushAllBuffers() {
@@ -269,10 +282,11 @@ func FlushAllBuffers() {
 	var wg sync.WaitGroup
 	wg.Add(dbWorkerCount)
 	for i := 0; i < dbWorkerCount; i++ {
-		cache, workerIndex := workerCaches[i], i
+		mongoCache, redisCache, workerIndex := workerCaches[i], redisWorkerCaches[i], i
 		_ = workerPool.SubmitTask(int64(workerIndex), func() {
 			defer wg.Done()
-			cache.flush()
+			mongoCache.flush()
+			redisCache.flush()
 		})
 	}
 	wg.Wait()

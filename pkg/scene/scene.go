@@ -3,12 +3,16 @@ package scene
 import (
 	"errors"
 	"fmt"
+	"gameSrv/cnfGen/cfg"
+	"gameSrv/pkg/log"
 	"gameSrv/pkg/math"
 )
 
 var (
 	// ErrPlayerNotFound 玩家未找到错误
 	ErrPlayerNotFound = errors.New("player not found")
+	// ErrPosNotInScene 实体坐标不在场景内
+	ErrPosNotInScene = errors.New("entity pos not in the scene")
 )
 
 // Scene represents scene class implementing IScene
@@ -27,6 +31,18 @@ type Scene struct {
 	// All entities in scene, key is entityId
 	EntityMap map[int64]IEntity
 
+	// deadClearEntityMap 死亡实体缓存: entityId -> 销毁时间戳(毫秒)
+	// 对应Java侧 deadClearEntityMap,deadClearTime>0的实体消失时加入,
+	// 由场景秒级定时任务ClearDeadEntity清理
+	deadClearEntityMap map[int64]int64
+	// deadEntityActMap 死亡实体引用: entityId -> 实体(disappear后EntityMap已删,引用保留在此)
+	deadEntityActMap map[int64]IEntity
+
+	// entityViewersMap 实体反向视野索引: entityId -> 观看着它的玩家uid集合
+	// 对应Java侧 EntityAoiViewMgr.viewingPlayerMap,在实体进入/离开玩家视野时维护,
+	// 实体消失时O(1)取到观察者集合,避免遍历所有玩家
+	entityViewersMap map[int64]map[int64]struct{}
+
 	// Scene phasing data, <phasingId, data>
 	PhasingDataMap   map[int64]IScenePhasingData
 	SceneSightModule ISceneSightModule
@@ -42,9 +58,30 @@ func NewScene(sceneUID string, sceneCnfId int32, sceneSightModule ISceneSightMod
 		PlayerViewMgrMap:      make(map[int64]*PlayerViewMgr),
 		PlayerPreEnterInfoMap: make(map[int64]*ScenePlayerPreSlotInfo),
 		EntityMap:             make(map[int64]IEntity),
+		deadClearEntityMap:    make(map[int64]int64),
+		deadEntityActMap:      make(map[int64]IEntity),
+		entityViewersMap:      make(map[int64]map[int64]struct{}),
 		PhasingDataMap:        make(map[int64]IScenePhasingData),
 		SceneSightModule:      sceneSightModule,
 	}
+}
+
+// NewTestScene 测试辅助: 创建带RoomSightModule的空场景(供其他包的测试使用,避免import cycle)
+func NewTestScene() *Scene {
+	sc := &Scene{
+		PlayerViewMgrMap:      make(map[int64]*PlayerViewMgr),
+		PlayerPreEnterInfoMap: make(map[int64]*ScenePlayerPreSlotInfo),
+		EntityMap:             make(map[int64]IEntity),
+		deadClearEntityMap:    make(map[int64]int64),
+		deadEntityActMap:      make(map[int64]IEntity),
+		entityViewersMap:      make(map[int64]map[int64]struct{}),
+		PhasingDataMap:        make(map[int64]IScenePhasingData),
+	}
+	sc.SceneSightModule = NewSceneRoomSightModule(sc)
+	if err := sc.SceneSightModule.Init(math.NewVector2(0, 0), math.NewVector2(100000, 100000)); err != nil {
+		panic(err)
+	}
+	return sc
 }
 
 // GetSceneCnfId returns the scene configuration ID
@@ -143,10 +180,16 @@ func (s *Scene) PlayerEnterSceneBegin(player IGamePlayer) {
 	preEnterPlayer := s.PlayerPreEnterInfoMap[player.GetUid()]
 	delete(s.PlayerPreEnterInfoMap, player.GetUid())
 	if preEnterPlayer == nil {
-		return
+		// 未预先PreEnter的玩家也允许进入场景(如重连),仅记录日志
+		log.Infof("player enter scene without pre-enter, uid=%d scene=%s", player.GetUid(), s.String())
 	}
 
-	// Add player view
+	// 玩家重复进入(重连/切场景返回)时,旧ViewMgr直接覆盖会丢失视野清理机会;
+	// 不在场景中才新建,已存在则复用(重置视野数据)
+	if oldViewMgr := s.PlayerViewMgrMap[player.GetUid()]; oldViewMgr != nil {
+		oldViewMgr.ResetPlayerViewMgr()
+		return
+	}
 	s.PlayerViewMgrMap[player.GetUid()] = NewPlayerViewMgr(s, player)
 }
 
@@ -175,38 +218,180 @@ func (s *Scene) PlayerInBattleChange(player IGamePlayer) {
 	// TODO: implement battle state change logic
 }
 
-// EntityAppear handles entity appearing in scene
+// EntityAppear 实体在场景上出现,对应Java侧 Scene.entityAppear:
+// 校验坐标 → 加入EntityMap/相位 → 进入视野网格 → 通知视野内玩家 → (Team)同步视野内实体给Owner
 func (s *Scene) EntityAppear(act IEntity, context *VisionContext) error {
-	_ = context // Reserved for future use
 	if act == nil {
 		return nil
 	}
-	// Add entity to entity map
-	s.EntityMap[act.GetEntityId()] = act
-	// TODO: trigger entity appear event
+	if context == nil {
+		context = NewVisionContext(VisionTypeNone)
+	}
+	if s.SceneSightModule == nil {
+		return errors.New("sight module not initialized")
+	}
+
+	// 判断坐标是否在地图内
+	pos := act.GetLocation().GetPosition()
+	if !s.SceneSightModule.InSceneMap(pos.X, pos.Y) {
+		return fmt.Errorf("%w: entity=%s scene=%s", ErrPosNotInScene, act.String(), s.String())
+	}
+
+	if !s.addEntity(act) {
+		return nil
+	}
+
+	// 不需要通知客户端的实体无需进入格子和视野处理
+	if !act.CanEnterAoi() {
+		return nil
+	}
+
+	// 找出actor视野范围内所有可见的物件,并让actor进入视野网格
+	meetEntities := s.SceneSightModule.PlaceEntity(act)
+
+	// 将actor的出现广播给视野内的玩家(出生类型,对应Java侧VISION_BORN)
+	appearContext := NewVisionContextFromContext(VisionTypeBorn, context)
+	playersSet := s.getPlayerSetByViewEntity(meetEntities, 0)
+	s.entityEnterPlayersSightRange(playersSet, act, appearContext)
+
+	// Team实体: 将自己出现广播给Owner,并把视野内的其他物件同步给Owner
+	if act.GetActorType() == cfg.ActorType_EActorType_Team {
+		owner := act.GetOwner()
+		if owner != nil {
+			// 将出生的自己广播给Owner玩家
+			s.entityEnterPlayerSightRange(owner, act, appearContext)
+			// 将视野内出现的其他物件广播给Owner玩家
+			meetContext := NewVisionContextFromContext(VisionTypeMeet, context)
+			s.entitiesEnterPlayerSightRange(owner, meetEntities, meetContext)
+		}
+	}
+
+	// 检查出生位置所在区域
+	s.CheckRegion(act, CheckRegionTypeBorn, nil)
 	return nil
 }
 
-// EntityDisappear handles entity disappearing from scene
+// EntityDisappear 实体在场景上消失,对应Java侧 Scene.entityDisappear:
+// 从EntityMap/相位移除 → 离开视野网格 → (Team)清空Owner视野 → 通知曾看到它的玩家
 func (s *Scene) EntityDisappear(act IEntity, context *VisionContext, deadClearTime int64) error {
-	_ = context       // Reserved for future use
-	_ = deadClearTime // Reserved for future use
 	if act == nil {
 		return nil
 	}
-	// Remove entity from entity map
-	delete(s.EntityMap, act.GetEntityId())
-	// TODO: trigger entity disappear event
+	if context == nil {
+		context = NewVisionContext(VisionTypeNone)
+	}
+	if s.SceneSightModule == nil {
+		return errors.New("sight module not initialized")
+	}
+
+	if !s.removeEntity(act) {
+		return nil
+	}
+
+	// 不需要通知客户端的实体无需进入格子和视野处理
+	if !act.CanEnterAoi() {
+		return nil
+	}
+
+	// 从视野网格中移除
+	s.SceneSightModule.RemoveEntity(act)
+
+	// 检查离开位置所在区域(需在实体位置仍有效时进行)
+	s.CheckRegion(act, CheckRegionTypeLeave, nil)
+
+	// 死亡实体延迟销毁: 到期后由场景定时器清理
+	if deadClearTime > 0 {
+		s.addDeadEntity(act, deadClearTime)
+	}
+
+	// Team实体离开: 清空Owner的视野数据,并把视野内实体离开事件通知Owner
+	// leaveContext把Owner加入ExcludeNotifyUid: 玩家自己的Team离场,不该收到"自己消失"的通知
+	leaveContext := context
+	if act.GetActorType() == cfg.ActorType_EActorType_Team {
+		owner := act.GetOwner()
+		if owner != nil {
+			leaveContext = BuildContextOfAddUid(context, 0, owner.GetUid())
+			if viewMgr := s.FindPlayerViewMgr(owner.GetUid()); viewMgr != nil {
+				entitiesInView := viewMgr.GetEntitiesInView()
+				// 从视野管理中清空(Drain语义),同时清理这些实体的反向索引
+				for _, obj := range entitiesInView {
+					if entity, ok := obj.(IEntity); ok {
+						s.removeEntityViewer(entity, owner)
+					}
+				}
+				viewMgr.ResetPlayerViewMgr()
+				s.entitiesLeavePlayerSightRange(owner, entitiesInView, leaveContext)
+			}
+		}
+	}
+
+	// 通知曾看到该实体的玩家: 实体离开视野(用处理后的leaveContext,保证Team的排除语义生效)
+	// drain语义: 取走观察者集合的同时清空该实体的反向索引
+	viewingPlayers := s.drainViewingPlayersOf(act)
+	viewingSnapshot := make([]IGamePlayer, len(viewingPlayers))
+	copy(viewingSnapshot, viewingPlayers)
+	for _, p := range viewingSnapshot {
+		if p == nil {
+			continue
+		}
+		s.entityLeavePlayerSightRange(p, act, leaveContext)
+	}
 	return nil
 }
 
-// EntityMoveTo handles entity moving to destination
+// EntityMoveTo 实体移动到目的位置,对应Java侧 Scene.entityMoveTo:
+// 坐标校验 → 更新视野网格 → 有差集时通知两批玩家 → (Team)同步视野内实体进出给Owner
 func (s *Scene) EntityMoveTo(act IEntity, pos, rot *math.Vector3) error {
-	_ = rot // Reserved for future use
-	if act == nil || s.SceneSightModule == nil {
+	if act == nil || s.SceneSightModule == nil || pos == nil {
 		return nil
 	}
-	s.SceneSightModule.EntityMoveTo(act, pos)
+
+	// 判断坐标是否在地图内
+	if !s.SceneSightModule.InSceneMap(pos.X, pos.Y) {
+		return fmt.Errorf("%w: entityMoveTo pos=%v entity=%s scene=%s",
+			ErrPosNotInScene, pos, act.String(), s.String())
+	}
+
+	// 没有进入AOI视野管理的实体只更新坐标
+	if !act.CanEnterAoi() {
+		act.SetCurPosRot(pos, rot)
+		return nil
+	}
+
+	if act.GetScene() != s.SceneSightModule.GetScene() {
+		return fmt.Errorf("entity is not on this scene: entity=%s", act.String())
+	}
+	if !act.CheckPosition(pos) {
+		return fmt.Errorf("checkPosition fails: pos=%v entity=%s", pos, act.String())
+	}
+
+	prevPos := act.GetLocation().GetPosition()
+	entityMoveToRet := s.SceneSightModule.EntityMoveTo(act, pos)
+	act.SetCurPosRot(pos, rot)
+
+	// 有移动变更时才需要更新视野
+	if entityMoveToRet == nil {
+		return nil
+	}
+
+	// 实体离开旧视野玩家 / 进入新视野玩家
+	missPlayers := s.getPlayerSetByViewEntity(entityMoveToRet.MissEntities, 0)
+	meetPlayers := s.getPlayerSetByViewEntity(entityMoveToRet.MeetEntities, 0)
+	missContext := NewVisionContext(VisionTypeMiss)
+	meetContext := NewVisionContext(VisionTypeMeet)
+	s.entityLeavePlayersSightRange(missPlayers, act, missContext)
+	s.entityEnterPlayersSightRange(meetPlayers, act, meetContext)
+
+	// Team实体移动: 视野内的其他实体进出同步给自己的Owner
+	if act.GetActorType() == cfg.ActorType_EActorType_Team {
+		if owner := act.GetOwner(); owner != nil {
+			s.entitiesLeavePlayerSightRange(owner, toIEntitySlice(entityMoveToRet.MissEntities), missContext)
+			s.entitiesEnterPlayerSightRange(owner, entityMoveToRet.MeetEntities, meetContext)
+		}
+	}
+
+	// 检查实体进出区域
+	s.CheckRegion(act, CheckRegionTypeMove, prevPos)
 	return nil
 }
 
@@ -215,11 +400,19 @@ func (s *Scene) EntityChangePhasing(act IEntity, newPhasingId int64) error {
 	if act == nil {
 		return nil
 	}
+	// 公共视野和相位之间不能互相切换(与Java侧一致)
+	if newPhasingId == 0 || act.GetPhasingId() == 0 {
+		return nil
+	}
+	if act.GetPhasingId() == newPhasingId {
+		return nil
+	}
+	oldPhasingId := act.GetPhasingId()
 	phasingData := s.GetPhasingData(newPhasingId)
 	if phasingData == nil {
 		return nil
 	}
-	phasingData.EntityChangePhasingData(act, 0, newPhasingId)
+	phasingData.EntityChangePhasingData(act, oldPhasingId, newPhasingId)
 	return nil
 }
 
@@ -305,6 +498,24 @@ func (s *Scene) ForeachAllPlayer(consumer func(IGamePlayer)) {
 	for _, viewMgr := range s.PlayerViewMgrMap {
 		consumer(viewMgr.GetPlayer())
 	}
+}
+
+// entityLeavePlayersSightRange 单个实体离开多个玩家的视野范围
+func (s *Scene) entityLeavePlayersSightRange(players []IGamePlayer, act IEntity, context *VisionContext) {
+	for _, player := range players {
+		s.entityLeavePlayerSightRange(player, act, context)
+	}
+}
+
+// toIEntitySlice IEntity切片转interface切片(entitiesLeavePlayerSightRange的入参形态)
+func toIEntitySlice(entities []IEntity) []interface{} {
+	result := make([]interface{}, 0, len(entities))
+	for _, e := range entities {
+		if e != nil {
+			result = append(result, e)
+		}
+	}
+	return result
 }
 
 // ForeachPhasingPlayer iterates over players in specified phase

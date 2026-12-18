@@ -232,13 +232,43 @@ func (entity *Entity) OnAfterLeaveScene(context interface{}) {
 }
 
 // OnEnterPlayerView is called when entering a player's view
+// 对应Java侧 Actor.onEnterPlayerView: 第一个看见该实体的玩家成为host(控制器)
 func (entity *Entity) OnEnterPlayerView(p scene.IGamePlayer) {
-	// TODO: implement
+	// 如果没有控制者,则放入控制者(暂定第一个看见该Actor的即为控制者)
+	if entity.Host == nil && p != nil {
+		entity.Host = p
+	}
 }
 
 // OnExitPlayerView is called when leaving a player's view
+// 对应Java侧 Actor.onExitPlayerView: host离开时切换到下一个观察者,无观察者则置nil
 func (entity *Entity) OnExitPlayerView(p scene.IGamePlayer) {
-	// TODO: implement
+	// 如果控制者是离开的玩家本人,则变更控制者
+	if entity.Host != p {
+		return
+	}
+	// 从场景的反向视野索引找下一个观察者;没有观察者则host置nil
+	entity.Host = entity.nextViewer(p)
+}
+
+// nextViewer 从场景反向视野索引中取host之外的任意一个观察者
+func (entity *Entity) nextViewer(exclude scene.IGamePlayer) scene.IGamePlayer {
+	if entity.Scene == nil {
+		return nil
+	}
+	type viewerSource interface {
+		GetViewingPlayersOf(scene.IEntity) []scene.IGamePlayer
+	}
+	src, ok := entity.Scene.(viewerSource)
+	if !ok {
+		return nil
+	}
+	for _, viewer := range src.GetViewingPlayersOf(entity) {
+		if viewer != nil && viewer != exclude {
+			return viewer
+		}
+	}
+	return nil
 }
 
 // GetCustomInteractType returns the custom interact type

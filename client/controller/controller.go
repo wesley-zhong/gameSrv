@@ -68,8 +68,8 @@ func StartConnection(count int) {
 		channel := client.ClientConnect(serverAddr)
 
 		request := &protoGen.LoginRequest{
-			AccountId:  int64(i + 10011),
-			RoleId:     int64(i + 3000001),
+			AccountId:  int64(i + 50011),
+			RoleId:     int64(i + 5000001),
 			LoginToken: "abc",
 			GameTicket: 0,
 			ServerId:   0,

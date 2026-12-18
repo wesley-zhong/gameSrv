@@ -38,6 +38,10 @@ func InitMongoDB(addr, userName, pwd string) error {
 	}
 
 	mongoClient = client
+
+	//回放上次进程异常退出时落盘的失败写操作
+	replayMongoWAL()
+
 	return nil
 }
 

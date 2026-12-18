@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"gameSrv/cnfGen/cfg"
 	"gameSrv/pkg/math"
 	"log"
 )
@@ -21,14 +22,18 @@ func NewSceneRoomSightModule(scn IScene) *SceneRoomSightModule {
 
 // PlaceEntity entity进入场景
 func (s *SceneRoomSightModule) PlaceEntity(act IEntity) []IEntity {
-	// 如果场景为null,或者非本场景,则Actor的场景管理有问题
+	// 如果场景为null,或者非本场景,则Actor的场景管理有问题;仅记录日志,不中断流程
 	if act.GetScene() == nil || act.GetScene() != s.GetScene() {
+		actorScene := "<nil>"
+		if act.GetScene() != nil {
+			actorScene = act.GetScene().String()
+		}
 		log.Printf("actor scene is null or not same scene, actorScene = %s actorType = %d this.Scene = %s",
-			act.GetScene().String(), act.GetActorType(), s.GetScene().String())
+			actorScene, act.GetActorType(), s.GetScene().String())
 	}
 
 	// region对象单独维护
-	if act.GetActorType() == 0 { // TODO: 使用 cfg.ActorType_EActorType_Region
+	if act.GetActorType() == cfg.ActorType_EActorType_Region {
 		s.grid.AddRegion(act)
 		act.SetGrid(s.grid)
 
@@ -71,7 +76,7 @@ func (s *SceneRoomSightModule) PlaceEntity(act IEntity) []IEntity {
 // RemoveEntity entity离开场景
 func (s *SceneRoomSightModule) RemoveEntity(act IEntity) {
 	// region对象单独维护
-	if act.GetActorType() == 0 { // TODO: 使用 cfg.ActorType_EActorType_Region
+	if act.GetActorType() == cfg.ActorType_EActorType_Region {
 		s.grid.DelRegion(act)
 		act.SetGrid(nil)
 		return
@@ -91,9 +96,8 @@ func (s *SceneRoomSightModule) EntityChangePhasing(act IEntity, newPhasingId int
 }
 
 // VisitGridsInSight 查询所有视距级别，entity附近满足visitor条件的entity集合
-func (s *SceneRoomSightModule) VisitGridsInSight(act IEntity) {
-	visitVisitor := NewVisitor(act)
-	s.grid.Accept(visitVisitor)
+func (s *SceneRoomSightModule) VisitGridsInSight(act IEntity, visitor IVisitor) {
+	s.grid.Accept(visitor)
 }
 
 // IsEntityMoveGrid entity是否移动格子
@@ -117,13 +121,16 @@ func (s *SceneRoomSightModule) FindPossibleRegionSet(pos *math.Vector3) []IEntit
 	return result
 }
 
-
-// getRoomAvatarList 获取房间中玩家的实体
+// getRoomAvatarList 获取房间中玩家的实体(跳过AvatarTeam尚未创建的玩家)
 func (s *SceneRoomSightModule) getRoomAvatarList() []IEntity {
 	result := make([]IEntity, 0)
 
 	for _, playerViewMgr := range s.GetScene().GetPlayerViewMgrMap() {
-		result = append(result, playerViewMgr.GetPlayer().GetAvatarTeam())
+		avatarTeam := playerViewMgr.GetPlayer().GetAvatarTeam()
+		if avatarTeam == nil {
+			continue
+		}
+		result = append(result, avatarTeam)
 	}
 	return result
 }

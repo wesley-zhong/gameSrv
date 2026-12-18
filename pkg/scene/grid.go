@@ -64,11 +64,10 @@ func (g *Grid) acceptPhasing(visitor interface{}, phasingId int64) {
 
 // AddEntity 添加实体
 func (g *Grid) AddEntity(act IEntity) {
-	// 获取网格信息
+	// 获取网格信息;异常情况仅记录日志,不中断添加(与Java侧一致,避免实体从AOI中永久丢失)
 	oldGrid := act.GetGrid()
 	if oldGrid != nil && oldGrid != g {
 		log.Printf("[GRID] cur_grid not null. entity:%v  cur_grid:%v   and this_grid:%v", act, oldGrid, g)
-		return
 	}
 
 	if g.phasingEntityMap == nil {
@@ -94,33 +93,25 @@ func (g *Grid) AddEntity(act IEntity) {
 
 // DelEntity 删除实体
 func (g *Grid) DelEntity(act IEntity) {
-	// 获取网格信息
+	// 获取网格信息;异常仅记录日志,删除对调用方必须成功(清空grid指针)
 	oldGrid := act.GetGrid()
 	if oldGrid != g {
 		log.Printf("[GRID] grid is different. entity: %v,  cur_grid:%v,  and this_grid:%v", act, oldGrid, g)
-		return
 	}
 
-	actorMap, exists := g.phasingEntityMap[act.GetPhasingId()]
-	if !exists {
-		return
-	}
-
-	curActor, exists := actorMap[act.GetEntityId()]
-	if !exists {
-		return
-	}
-
-	delete(actorMap, act.GetEntityId())
-
-	// 当前相位没有实体，则移除该相位，避免内存问题
-	if len(actorMap) == 0 {
-		delete(g.phasingEntityMap, act.GetPhasingId())
-	}
-
-	if curActor != nil && curActor != act {
-		// 当前entity是有效的，并且和进入的entity不相同，不能删除
-		log.Printf("[GRID] cur_entity != this_entity. cur_entity:%v, this_entity:%v, grid:%v", curActor, act, g)
+	if actorMap, exists := g.phasingEntityMap[act.GetPhasingId()]; exists {
+		curActor, exists := actorMap[act.GetEntityId()]
+		if exists {
+			delete(actorMap, act.GetEntityId())
+			// 当前相位没有实体，则移除该相位，避免内存问题
+			if len(actorMap) == 0 {
+				delete(g.phasingEntityMap, act.GetPhasingId())
+			}
+			if curActor != nil && curActor != act {
+				// 当前entity是有效的，并且和进入的entity不相同，不能删除
+				log.Printf("[GRID] cur_entity != this_entity. cur_entity:%v, this_entity:%v, grid:%v", curActor, act, g)
+			}
+		}
 	}
 
 	// 删除entity对于调用方肯定成功
