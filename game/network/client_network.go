@@ -1,7 +1,7 @@
 package network
 
 import (
-	"encoding/binary"
+	"gameSrv/game/watcher"
 	"gameSrv/pkg/client"
 	"gameSrv/pkg/log"
 	"gameSrv/pkg/tcp"
@@ -25,10 +25,12 @@ func (clientNetwork *ClientEventHandler) OnOpened(c tcp.Channel) (out []byte, ac
 // OnClosed fires when a connection has been closed.
 // The parameter err is the last known connection error.
 func (clientNetwork *ClientEventHandler) OnClosed(c tcp.Channel, err error) (action int) {
-	context := c.Context().(*client.ConnInnerClientContext)
-	log.Infof("XXXXXXXXXXXXXXXXXXXX  client closed addr =%s id =%d", c.RemoteAddr(), context.Sid)
+	log.Infof("client closed addr=%s err=%v", c.RemoteAddr(), err)
+	if innerCtx, ok := c.Context().(*client.ConnInnerClientContext); ok {
+		// 清理 InnerClientMap 中的过期条目，并按 etcd 节点信息异步重连
+		watcher.OnInnerClientClosed(innerCtx)
+	}
 	return 1
-
 }
 
 // PreWrite fires just before a packet is written to the peer socket, this event function is usually where
@@ -52,57 +54,30 @@ func (clientNetwork *ClientEventHandler) AfterWrite(c tcp.Channel, b []byte) {
 // to that new goroutine.
 func (clientNetwork *ClientEventHandler) React(packet []byte, ctx tcp.Channel) (action int) {
 	// Packet format: [4 bytes len] [2 bytes msgId] [2 bytes headerLen] [header] [payload]
-	const (
-		packetLenHeaderSize = 4
-		msgIdOffset         = packetLenHeaderSize
-		headerLenOffset     = msgIdOffset + 2
-		headerOffset        = headerLenOffset + 2
-	)
-
-	// Validate packet length
-	if len(packet) < headerOffset {
-		log.Errorf("packet too short: len=%d addr=%s", len(packet), ctx.RemoteAddr())
+	parsed, err := tcp.ParsePacket(packet)
+	if err != nil {
+		log.Errorf("parse packet failed: err=%v addr=%s", err, ctx.RemoteAddr())
 		return 0
 	}
-
-	length := binary.BigEndian.Uint32(packet[:packetLenHeaderSize])
-	if length > uint32(len(packet)) {
-		log.Errorf("invalid packet length: headerLen=%d packetLen=%d addr=%s", length, len(packet), ctx.RemoteAddr())
-		return 0
-	}
-
-	// Read msgId
-	msgId := int16(binary.BigEndian.Uint16(packet[msgIdOffset:headerLenOffset]))
+	msgId := parsed.MsgId
 
 	// Direct unhandled messages to gateway
 	if !tcp.HasMethod(msgId) {
-		client.SendPckToGateway(packet)
-		return 0
-	}
-
-	// Read header length
-	headerLen := int16(binary.BigEndian.Uint16(packet[headerLenOffset:headerOffset]))
-
-	headerEnd := headerOffset + int(headerLen)
-	if headerEnd > len(packet) {
-		log.Errorf("invalid headerLen: msgId=%d headerLen=%d packetLen=%d addr=%s",
-			msgId, headerLen, len(packet), ctx.RemoteAddr())
+		// packet 底层是 gnet 入站 ring buffer 的别名切片,AsyncWrite 是异步投递,
+		// React 返回后该缓冲会被复用,必须拷贝出独立副本再转发(与 gateway 侧一致)
+		client.SendPckToGateway(append([]byte(nil), packet...))
 		return 0
 	}
 
 	// Unmarshal inner header directly from packet (zero-copy)
 	innerMsg := &protoGen.InnerHead{}
-	headerBytes := packet[headerOffset:headerEnd]
-	if err := proto.Unmarshal(headerBytes, innerMsg); err != nil {
+	if err := proto.Unmarshal(parsed.Header, innerMsg); err != nil {
 		log.Errorf("unmarshal header failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
 		return 0
 	}
 
-	// Payload is the remaining bytes after header (zero-copy)
-	payload := packet[headerEnd:]
-
 	// Dispatch message to handlers
-	if !dispatchClientMessage(msgId, innerMsg.Id, ctx, payload) {
+	if !dispatchClientMessage(msgId, innerMsg.Id, ctx, parsed.Payload) {
 		log.Infof("message not handled (forwarded by gateway): msgId=%d playerId=%d", msgId, innerMsg.Id)
 	}
 	return 0

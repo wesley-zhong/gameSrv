@@ -3,8 +3,8 @@ package discover
 import (
 	"fmt"
 	"gameSrv/pkg/global"
-	"gameSrv/pkg/log"
 	"gameSrv/pkg/utils"
+	"time"
 
 	"github.com/spf13/viper"
 	"go.etcd.io/etcd/api/v3/mvccpb"
@@ -13,8 +13,6 @@ import (
 var MySelfNode *Node
 
 func Init(v *viper.Viper, selfType global.GameServerType) error {
-	log.Infof("========")
-
 	port := v.GetInt32("port")
 	serviceName := v.GetString("service.name")
 	addr, err := utils.GetLocalIp()
@@ -22,14 +20,13 @@ func Init(v *viper.Viper, selfType global.GameServerType) error {
 		return err
 	}
 	MySelfNode = &Node{
-		ServiceName:    serviceName,
-		ServiceId:      fmt.Sprintf(utils.CreateServiceUnitName(serviceName)+":%d", port),
-		RegisterTime:   0,
-		Addr:           fmt.Sprintf(addr+":%d", port),
-		MetaData:       make(map[string]string),
-		Type:           selfType,
-		Port:           port,
-		ChannelContext: nil,
+		ServiceName:  serviceName,
+		ServiceId:    utils.CreateServiceUnitName(serviceName) + ":" + fmt.Sprint(port),
+		RegisterTime: time.Now().UnixMilli(),
+		Addr:         addr + ":" + fmt.Sprint(port),
+		MetaData:     make(map[string]string),
+		Type:         selfType,
+		Port:         port,
 	}
 	global.SelfServiceId = MySelfNode.ServiceId
 	global.SelfServerType = selfType
@@ -49,12 +46,8 @@ func InitDiscoverAndRegister(v *viper.Viper, onChanged OnWatchServiceChanged) er
 			return err
 		}
 	}
-	//register  myself to etcd
 
-	metaData := make(map[string]string)
-	err1 := RegisterMySelf(discoverUrls, MySelfNode, metaData)
-	if err1 != nil {
-		return err1
-	}
-	return nil
+	//register  myself to etcd
+	_, err := RegisterMySelf(discoverUrls, MySelfNode)
+	return err
 }

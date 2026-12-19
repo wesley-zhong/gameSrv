@@ -74,7 +74,8 @@ func (context *ChannelGnet) ReadN(n int) (size int, buf []byte) {
 	if readLen > available {
 		readLen = available
 	}
-	buf, _ = context.conn.Next(readLen)
+	// Peek不移动read指针,数据保留在缓冲区直到ShiftN被调用(与本方法注释语义一致)
+	buf, _ = context.conn.Peek(readLen)
 	return len(buf), buf
 }
 

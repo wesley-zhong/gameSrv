@@ -5,11 +5,18 @@ import (
 	"gameSrv/pkg/log"
 	"go.etcd.io/etcd/api/v3/mvccpb"
 	"strconv"
+	"sync"
 )
 
-var GateWayInfoMap map[string]*GateWayInfo = make(map[string]*GateWayInfo)
+var (
+	gateWayInfoLock sync.RWMutex
+	GateWayInfoMap  = map[string]*GateWayInfo{}
+)
 
+// BalanceGateNode 返回一个可用的网关节点(当前为随机取第一个)。
 func BalanceGateNode() *GateWayInfo {
+	gateWayInfoLock.RLock()
+	defer gateWayInfoLock.RUnlock()
 	for _, v := range GateWayInfoMap {
 		return v
 	}
@@ -23,16 +30,25 @@ type GateWayInfo struct {
 
 func OnDiscoveryServiceChange(node *discover.Node, event mvccpb.Event_EventType) {
 	log.Infof("========== watch service %s", node)
-	info := GateWayInfoMap[node.ServiceId]
-	onlicount, err := strconv.Atoi(node.MetaData["cu"])
-	if err != nil {
-		onlicount = 0
-	}
-	if info == nil {
-		info = &GateWayInfo{
-			Node: node,
+	switch event {
+	case mvccpb.PUT:
+		onlicount, err := strconv.Atoi(node.MetaData["cu"])
+		if err != nil {
+			onlicount = 0
 		}
-		GateWayInfoMap[node.ServiceId] = info
+		gateWayInfoLock.Lock()
+		info := GateWayInfoMap[node.ServiceId]
+		if info == nil {
+			info = &GateWayInfo{
+				Node: node,
+			}
+			GateWayInfoMap[node.ServiceId] = info
+		}
+		info.PlayerCount = onlicount
+		gateWayInfoLock.Unlock()
+	case mvccpb.DELETE:
+		gateWayInfoLock.Lock()
+		delete(GateWayInfoMap, node.ServiceId)
+		gateWayInfoLock.Unlock()
 	}
-	info.PlayerCount = onlicount
 }

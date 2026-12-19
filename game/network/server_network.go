@@ -1,8 +1,6 @@
 package network
 
 import (
-	"bytes"
-	"encoding/binary"
 	"gameSrv/game/executor"
 	"gameSrv/game/player"
 
@@ -67,46 +65,28 @@ func (serverNetWork *ServerEventHandler) AfterWrite(c tcp.Channel, b []byte) {
 // to that new goroutine.
 func (serverNetWork *ServerEventHandler) React(packet []byte, ctx tcp.Channel) (action int) {
 	// Packet format: [4 bytes len] [2 bytes msgId] [2 bytes headerLen] [header] [payload]
-	const msgIdOffset = 4
-	const headerOffset = 8
-
-	buf := bytes.NewBuffer(packet[msgIdOffset:])
-
-	var msgId int16
-	if err := binary.Read(buf, binary.BigEndian, &msgId); err != nil {
-		log.Errorf("read msgId failed: addr=%s len=%d err=%v", ctx.RemoteAddr(), len(packet), err)
+	parsed, err := tcp.ParsePacket(packet)
+	if err != nil {
+		log.Errorf("parse packet failed: addr=%s len=%d err=%v", ctx.RemoteAddr(), len(packet), err)
 		return 0
 	}
+	msgId := parsed.MsgId
 
 	// Ignore heartbeat messages
 	if msgId == int16(protoGen.InnerProtoCode_INNER_HEART_BEAT_REQ) {
 		return 0
 	}
 
-	//log.Infof("receive msgId=%d addr=%s len=%d", msgId, ctx.RemoteAddr(), len(packet))
-
 	// Direct unhandled messages to world server
+	// packet 底层是 gnet 入站 ring buffer 的别名切片,AsyncWrite 是异步投递,
+	// React 返回后该缓冲会被复用,必须拷贝出独立副本再转发(与 gateway 侧一致)
 	if !tcp.HasMethod(msgId) {
-		client.SendPckToRouterServer(packet)
-		return 0
-	}
-
-
-	var headerLen int16
-	if err := binary.Read(buf, binary.BigEndian, &headerLen); err != nil {
-		log.Errorf("read headerLen failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
-		return 0
-	}
-
-	headerEnd := headerOffset + int(headerLen)
-	if headerEnd > len(packet) {
-		log.Errorf("invalid packet: msgId=%d headerEnd=%d exceeds packetLen=%d", msgId, headerEnd, len(packet))
+		client.SendPckToRouterServer(append([]byte(nil), packet...))
 		return 0
 	}
 
 	innerMsg := &protoGen.InnerHead{}
-	headerBytes := packet[headerOffset:headerEnd]
-	if err := proto.Unmarshal(headerBytes, innerMsg); err != nil {
+	if err := proto.Unmarshal(parsed.Header, innerMsg); err != nil {
 		log.Errorf("unmarshal header failed: msgId=%d addr=%s err=%v", msgId, ctx.RemoteAddr(), err)
 		return 0
 	}
@@ -114,8 +94,7 @@ func (serverNetWork *ServerEventHandler) React(packet []byte, ctx tcp.Channel) (
 	playerId := innerMsg.GetId()
 
 	hashCode := callPlayerMsgHashCode(msgId, playerId)
-	payload := packet[headerEnd:]
-	dispatchMessage(msgId, playerId, ctx, payload, hashCode)
+	dispatchMessage(msgId, playerId, ctx, parsed.Payload, hashCode)
 	return 0
 }
 

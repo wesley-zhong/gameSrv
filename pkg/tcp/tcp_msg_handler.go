@@ -4,13 +4,17 @@ import (
 	"gameSrv/pkg/log"
 	"math"
 	"runtime/debug"
+	"sync"
 
 	"google.golang.org/protobuf/proto"
 )
 
 type MsgIdFuc[T1 any, T2 any] func(T1, T2)
 
+// 方法注册表: 启动期注册(单线程),运行期由gnet多个event-loop并发查询/分发。
+// 注册发生在启动阶段完成后不应再调用;若确需运行期注册,regMu保证注册与分发互斥。
 var (
+	regMu           sync.RWMutex
 	msgIdContextMap = make(map[int16]*protoMethod[Channel])
 	msgPlayerIdMap  = make(map[int16]*protoMethod[int64])
 )
@@ -50,6 +54,8 @@ func (m *protoMethod[T]) Parse(body []byte) (proto.Message, error) {
 }
 
 func RegisterMethod(msgId int16, param proto.Message, fuc MsgIdFuc[Channel, proto.Message]) {
+	regMu.Lock()
+	defer regMu.Unlock()
 	if _, dup := msgIdContextMap[msgId]; dup {
 		log.Errorf("RegisterMethod: duplicate msgId=%d", msgId)
 		return
@@ -70,6 +76,8 @@ func RegisterCallPlayerMethod(msgId int32, param proto.Message, fuc MsgIdFuc[int
 		return
 	}
 	id := int16(msgId)
+	regMu.Lock()
+	defer regMu.Unlock()
 	if _, dup := msgPlayerIdMap[id]; dup {
 		log.Errorf("RegisterCallPlayerMethod: duplicate msgId=%d", id)
 		return
@@ -91,7 +99,9 @@ func CallMethodWithPlayerId(msgId int16, pid int64, body []byte) bool {
 		}
 	}()
 
+	regMu.RLock()
 	method := msgPlayerIdMap[msgId]
+	regMu.RUnlock()
 	if method == nil {
 		log.Infof("CallMethodWithPlayerId msgId=%d not found", msgId)
 		return false
@@ -107,7 +117,9 @@ func CallMethodWithChannelContext(msgId int16, context Channel, body []byte) boo
 		}
 	}()
 
+	regMu.RLock()
 	method := msgIdContextMap[msgId]
+	regMu.RUnlock()
 	if method == nil {
 		return false
 	}
@@ -116,13 +128,19 @@ func CallMethodWithChannelContext(msgId int16, context Channel, body []byte) boo
 }
 
 func GetCallMethodWithId(msgId int16) *protoMethod[int64] {
+	regMu.RLock()
+	defer regMu.RUnlock()
 	return msgPlayerIdMap[msgId]
 }
 
 func GetMethodWithChannel(msgId int16) *protoMethod[Channel] {
+	regMu.RLock()
+	defer regMu.RUnlock()
 	return msgIdContextMap[msgId]
 }
 
 func HasMethod(msgId int16) bool {
+	regMu.RLock()
+	defer regMu.RUnlock()
 	return msgPlayerIdMap[msgId] != nil || msgIdContextMap[msgId] != nil
 }

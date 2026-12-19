@@ -41,7 +41,9 @@ func main() {
 
 	//package receive handler
 	handler := &network.ServerEventHandler{}
-	discover.Init(viper.GetViper(), global.GATE_WAY)
+	if err := discover.Init(viper.GetViper(), global.GATE_WAY); err != nil {
+		panic(fmt.Sprintf("discover init failed: %v", err))
+	}
 
 	//start server
 	go func() {

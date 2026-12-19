@@ -41,7 +41,10 @@ func main() {
 
 	log.Init("./log/router.log", zapcore.InfoLevel, true)
 
-	discover.Init(viper.GetViper(), global.ROUTER)
+	if err := discover.Init(viper.GetViper(), global.ROUTER); err != nil {
+		loopWG.Done()
+		panic(fmt.Sprintf("discover init failed: %v", err))
+	}
 
 	handler := &network.ServerEventHandler{}
 	go tcp.ServerStartWithDeCode(viper.GetInt32("port"), handler, &tcp.DefaultCodec{})
